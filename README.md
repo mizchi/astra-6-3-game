@@ -2,6 +2,8 @@
 
 **[ブラウザで遊ぶ](https://mizchi.github.io/astra-6-3-game/)** · [単体 HTML 版](https://mizchi.github.io/astra-6-3-game/PowderRush.html)
 
+もう一つのゲーム [環の海 ｜ Woven Tides](https://mizchi.github.io/astra-6-3-game/isles/) では、紙飛行機の航跡から島を作れます。
+
 オレンジの旗を抜け、雪山を滑り降りる3Dスノーボードゲーム。ジャンプ台にまっすぐ入って ↑ を押し続けると、金のリングを抜けながらダブルフリップを狙えます。
 
 WebGL 2 対応ブラウザで `dist/PowderRush.html` を開くと、オフラインで遊べます。初回ビルドは `just install` と `just build` を実行します。Node.js 24 以上、pnpm、just を使います。
@@ -49,3 +51,20 @@ WebGL 2 対応ブラウザで `dist/PowderRush.html` を開くと、オフライ
 Create spectacular original snowboard arcade video game key art, a full-bleed wide 16:9 panoramic illustration with NO TYPOGRAPHY. Professionally art directed, kinetic Japanese anime / cel-shaded sports videogame box illustration with angular graphic cut-shadows, crisp inked edges, rich painterly detail, dynamic diagonal action lines and splatters of powdered snow, saturated azure to deep cobalt gradient sky. Strong shapes, incredible sense of speed and stylish cool. Camera near the snow. IMPORTANT ASYMMETRIC COMPOSITION: reserve the entire LEFT 46 percent as calm open deep blue sky above distant lower snowy alpine ridges along the bottom. Absolutely no characters or objects in this left half, will have title added later. On the RIGHT half only, a single large stylish athletic adult snowboarder carving at high speed toward the viewer through an explosive arc of white powder, in a dynamic extreme low crouch, head near x=72% y=25%, one gloved hand skimming snow, the other arm extended for balance, and a single dramatically foreshortened snowboard sweeping diagonally across the LOWER RIGHT quadrant, nose projecting towards camera. Both boots bound sideways on the same snowboard. The rider dominates the right half. Rider wears a billowing vivid vermilion orange technical jacket with hood, dark ink navy snow pants and gloves, matte dark navy helmet, big reflective mirrored gold-orange goggles with bright glints and dark face covering, a slender ice blue turquoise scarf streaming out behind. No skin showing. Dark navy snowboard with bright orange base stripes and bold white zigzag graphic, no lettering. Blazing clear sunlight from above right, gorgeous rim lighting. Crisp jagged snow covered mountains and dark fir forests with icy periwinkle and cobalt shadows in mid distance, stylized white cloud streaks and airborne powder particles on right, streaking snow in foreground, motion. Sky stays vivid blue across top and on left behind future white title. No text, letters, logos, symbols, borders, typography, UI, watermark. Landscape, 16:9.
 
 </details>
+
+## 環の海 ｜ Woven Tides
+
+**[ブラウザで遊ぶ](https://mizchi.github.io/astra-6-3-game/isles/)** · [単体 HTML 版](https://mizchi.github.io/astra-6-3-game/WovenTides.html)
+
+ローカルでは `just dev` で起動して `/isles/` を開きます。ビルドすると `dist/isles/` とオフライン向けの `dist/WovenTides.html` ができます。
+
+紙飛行機で光る種を囲むと、描いた輪郭がそのまま島になります。種をタップすると円を描いて飛びます。自由な形を描くには、ドラッグか WASD・矢印キーで飛んで自分の糸に戻ります。
+
+- 岸線が交わった島はすべての種を共有します。片方を完全に内側に収めると、別の島のままです。
+- 同じ種は二つで打ち消し合います。陽と葉をつなぐと琥珀の森。さらに陽をつなぐと葉だけが残り、全体が翡翠の森に変わります。
+- 空の輪で離れた島をつなげます。左下の海図から途中の島をほどくと、新しいまとまりごとに種の組み合わせが変わります。
+- 目標は全8種を発見し、同じ海に共存させること。図鑑の ◆ が今も残っている種類です。
+
+Space で加速、X で飛行中の糸を切断、Z で最後の島をほどきます。V で広く見渡し、M で海図、B で図鑑、H で遊び方を開きます。
+
+島や種は座標と海の番号から生成します。出発地点の三つの種と周囲の目印は共通で、遠くでは海域ごとに水の色や種の分布が変わります。海図で別の番号に移動でき、島と図鑑は海ごとにこのブラウザに保存されます。

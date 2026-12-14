@@ -12,20 +12,27 @@ const credits = ['three', '@fontsource/anton', '@fontsource/barlow-condensed']
   .map((name) => name + '\n' + readFileSync('node_modules/' + name + '/LICENSE', 'utf8'))
   .join('\n\n')
 writeFileSync('dist/licenses.txt', credits)
-const html = read('index.html')
-  .replace(/<link rel="preload"[^>]+>/, '')
-  .replace('./mark.svg', () => dataURL('mark.svg'))
-  .replace(/<link rel="stylesheet"[^>]* href="([^"]+)"[^>]*>/, (_, path) => {
-    const css = read(path)
-      .replaceAll('url(../cover.png)', () => 'url(' + dataURL('cover.png') + ')')
-      .replace(/url\(\.\/([^)]+)\)/g, (_, asset) => 'url(' + dataURL('assets/' + asset) + ')')
-    return '<style>' + css + '</style>'
-  })
-  .replace(
-    /<script type="module"[^>]* src="([^"]+)"><\/script>/,
-    (_, path) =>
-      '<script type="module">' + read(path).replaceAll('</script', '<\\/script') + '</script>',
-  )
-  .replace('</body>', () => '<template id="licenses">' + credits + '</template></body>')
-if (html.includes('/assets/') || html.includes('/cover.png')) throw new Error('Incomplete offline build')
-writeFileSync('dist/PowderRush.html', html)
+function pack(folder, output) {
+  const html = read(folder + 'index.html')
+    .replace(/<link rel="preload"[^>]+>/, '')
+    .replace('./mark.svg', () => dataURL('mark.svg'))
+    .replace(/<link rel="stylesheet"[^>]* href="([^"]+)"[^>]*>/, (_, path) => {
+      const css = read(folder + path)
+        .replaceAll('url(../cover.png)', () => 'url(' + dataURL('cover.png') + ')')
+        .replace(/url\(\.\/([^)]+)\)/g, (_, asset) => 'url(' + dataURL('assets/' + asset) + ')')
+      return '<style>' + css + '</style>'
+    })
+    .replace(
+      /<script type="module"[^>]* src="([^"]+)"><\/script>/,
+      (_, path) =>
+        '<script type="module">' +
+        read(folder + path).replaceAll('</script', '<\\/script') +
+        '</script>',
+    )
+    .replace('</body>', () => '<template id="licenses">' + credits + '</template></body>')
+  if (html.includes('/assets/') || html.includes('/cover.png'))
+    throw new Error('Incomplete offline build')
+  writeFileSync('dist/' + output, html)
+}
+pack('', 'PowderRush.html')
+pack('isles/', 'WovenTides.html')

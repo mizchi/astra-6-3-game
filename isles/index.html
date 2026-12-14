@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <title>環の海 ｜ Woven Tides</title>
+    <meta name="theme-color" content="#18799b" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23f55836' d='m20 0 19 37-19-8L1 37Z'/%3E%3Cpath fill='%23ffb24b' d='M20 0v29L1 37Z'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../src/isles/style.css" />
+  </head>
+  <body>
+    <svg id="icons" width="0" height="0" aria-hidden="true">
+      <defs>
+        <symbol id="sound-on" viewBox="0 0 24 24">
+          <path d="M3 9h4l5-5v16l-5-5H3Z" />
+          <path d="M16 8q4 4 0 8m3-11q6 7 0 14" />
+        </symbol>
+        <symbol id="sound-off" viewBox="0 0 24 24">
+          <path d="M3 9h4l5-5v16l-5-5H3Z" />
+          <path d="m16 10 5 5m0-5-5 5" />
+        </symbol>
+        <symbol id="book" viewBox="0 0 24 24">
+          <path d="M12 6q-4-3-10-2v14q6-1 10 2 4-3 10-2V4q-6-1-10 2v14" />
+        </symbol>
+        <symbol id="question" viewBox="0 0 24 24">
+          <path d="M7 8c0-7 11-7 10 0-.5 4-5 3-5 7M12 19.7v.4" stroke-width="2.7" />
+        </symbol>
+        <symbol id="cut" viewBox="0 0 24 24">
+          <circle cx="6" cy="6" r="3.25" />
+          <circle cx="6" cy="18" r="3.25" />
+          <path d="m8 8 13 12M8 16 21 4" />
+        </symbol>
+        <symbol id="undo" viewBox="0 0 24 24"><path d="M4 11a8.5 8.5 0 1 1 1.5 6M3 5v7h7" /></symbol>
+        <symbol id="eye" viewBox="0 0 24 24">
+          <path d="M1 12Q12-4 23 12 12 28 1 12Z" />
+          <circle cx="12" cy="12" r="3.5" />
+        </symbol>
+        <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></symbol>
+        <symbol id="wind" viewBox="0 0 24 24">
+          <path d="M3 8h9a3 3 0 1 0-3-3M5 12h14a3 3 0 1 0-3-3M2 16h11a3 3 0 1 1-3 3" />
+        </symbol>
+        <symbol id="loop" viewBox="0 0 24 24">
+          <path d="M2 22c14-3 26-19 12-19-13 0-12 15-2 16 4 1 8-1 10-4M17 3l4 5-5 1" />
+        </symbol>
+      </defs>
+    </svg>
+    <canvas id="sea" aria-label="紙飛行機で種を囲む海"></canvas>
+    <header>
+      <svg class="crest" viewBox="0 0 62 62">
+        <circle cx="31" cy="31" r="28" />
+        <circle cx="31" cy="31" r="24" stroke-dasharray="1 5.28" />
+        <path d="m31 9 15 32-15-6-15 6Z" fill="#ff613c" stroke="none" />
+        <path d="M31 9v26l-15 6Z" fill="#ffdb86" stroke="none" />
+        <path d="M19 45q6-4 12-1t12-1" />
+      </svg>
+      <div>
+        <h1>環の海</h1>
+        <small>WOVEN TIDES</small>
+      </div>
+    </header>
+    <nav>
+      <button id="journal" aria-label="島の図鑑">
+        <svg><use href="#book" /></svg><b id="total">0 / 8</b>
+      </button>
+      <button id="audio" aria-label="音を切り替える">
+        <svg><use href="#sound-on" /></svg>
+      </button>
+      <button id="help" aria-label="遊び方">
+        <svg><use href="#question" /></svg>
+      </button>
+    </nav>
+    <button id="radarButton" aria-label="海図を開く">
+      <canvas id="radar"></canvas><span id="current"></span><small id="position"></small>
+    </button>
+    <div id="bar">
+      <div id="hint">
+        <svg><use href="#loop" /></svg><span id="mission">光る種をタップして、最初の島を織ろう</span>
+      </div>
+      <div id="keys">ドラッグ・WASD で飛ぶ　 /　SPACE で加速</div>
+    </div>
+    <div id="tools">
+      <button id="wide" aria-label="見渡す" title="見渡す (V)">
+        <svg><use href="#eye" /></svg><span>見渡す</span>
+      </button>
+      <button id="trim" aria-label="糸を切る" title="糸を切る (X)">
+        <svg><use href="#cut" /></svg><span>糸を切る</span>
+      </button>
+      <button id="undoLast" aria-label="最後の島をほどく" title="最後の島をほどく (Z)">
+        <svg><use href="#undo" /></svg><span>ほどく</span>
+      </button>
+      <button id="fast" aria-label="加速">
+        <svg><use href="#wind" /></svg>
+      </button>
+    </div>
+    <div id="announcement" role="status">
+      <small></small><strong></strong>
+      <div></div>
+    </div>
+    <dialog>
+      <button id="close" aria-label="閉じる">
+        <svg><use href="#cross" /></svg>
+      </button>
+      <section id="intro">
+        <small>FIELD NOTES</small>
+        <h2>島の織り方</h2>
+        <p>
+          <b>航跡で種を囲む。</b>
+          海をドラッグするか、WASD・矢印キーで飛び、自分の糸に戻ります。種をタップすると、自動で丸い輪を描きます。
+        </p>
+        <p>
+          <b>岸を交差させる。</b>
+          交わった島はすべての種を共有します。空っぽの輪でも、二つの島をつなぐ橋になります。輪の内側に収めるだけなら、独立した島です。
+        </p>
+        <p>
+          <b>同じ色はふたつで消える。</b>
+          陽と葉で琥珀の森。もう一つ陽をつなぐと、葉だけの森に変わります。三色がそろうと空に鯨が現れます。
+        </p>
+        <p>
+          糸は最長118
+          m。長く飛ぶと古い端から消えます。島をほどくと種が海へ戻ります。左下の海図から故郷や作った島に戻れます。
+        </p>
+        <div class="shortcuts">Space 加速　 V 見渡す　 X 糸を切る　 Z 最後の島をほどく　 M 海図</div>
+        <button class="primary" id="ok">海へ</button>
+      </section>
+      <section id="catalog">
+        <small>ISLAND ATLAS</small>
+        <h2>島の図鑑</h2>
+        <p id="progress"></p>
+        <div id="entries"></div>
+        <p>同じ色は二つで消えます。空の輪を重ねて、離れた島にも色を届けよう。</p>
+      </section>
+      <section id="map">
+        <small id="key"></small>
+        <h2>渡りの海図</h2>
+        <canvas id="chart" aria-label="周辺の島と種"></canvas>
+        <div id="destinations"></div>
+        <form id="worldForm">
+          <label for="worldKey">海の番号</label
+          ><input id="worldKey" type="number" min="1" max="99999999" required /><button class="primary">
+            移動
+          </button>
+        </form>
+        <p id="saveNote">海ごとに、このブラウザに記録されます。</p>
+      </section>
+    </dialog>
+    <script type="module" src="../src/isles/main.ts"></script>
+  </body>
+</html>
