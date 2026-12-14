@@ -14,6 +14,7 @@ export type Island = {
 export type Sea = {
   key: number
   islands: Island[]
+  links: Map<Island, Island[]>
   taken: Set<string>
   found: number
   next: number
@@ -101,7 +102,7 @@ export function noise(key: number, x: number, z: number) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
 export function sea(key: number): Sea {
-  return { key, islands: [], taken: new Set(), found: 0, next: 1 }
+  return { key, islands: [], links: new Map(), taken: new Set(), found: 0, next: 1 }
 }
 export const regions = [
   { name: 'はじまりの海', favourite: 0, canopy: 2, low: 0x065ea1, high: 0x11c9cc, sky: 0x24a8f7 },
@@ -236,21 +237,37 @@ export function measure(path: Point[]) {
 
 // Only crossing coastlines connect. Nested islands remain independent.
 // A connected component owns the parity of all its seeds, including distant ones.
-function resonate(s: Sea) {
-  const left = new Set(s.islands)
-  let changed = 0
-  for (const first of left) {
-    const group = [first]
-    left.delete(first)
-    let mask = 0
-    for (const island of group) {
-      for (const seed of island.seeds) mask ^= seed.bit
-      for (const next of left)
-        if (linked(island, next)) {
-          left.delete(next)
-          group.push(next)
-        }
+export function component(s: Sea, start: Island, visited: Set<Island>) {
+  const group = [start]
+  visited.add(start)
+  for (const island of group) {
+    for (const next of s.links.get(island)!) {
+      if (visited.has(next)) continue
+      visited.add(next)
+      group.push(next)
     }
+  }
+  return group
+}
+
+export function resonate(s: Sea) {
+  s.links.clear()
+  for (const a of s.islands) {
+    const near: Island[] = []
+    for (const [b, neighbours] of s.links) {
+      if (!linked(a, b)) continue
+      neighbours.push(a)
+      near.push(b)
+    }
+    s.links.set(a, near)
+  }
+  const visited = new Set<Island>()
+  let changed = 0
+  for (const first of s.islands) {
+    if (visited.has(first)) continue
+    const group = component(s, first, visited)
+    let mask = 0
+    for (const island of group) for (const seed of island.seeds) mask ^= seed.bit
     for (const island of group) {
       if (island.biome !== -1 && island.biome !== mask) changed++
       island.group = first.id

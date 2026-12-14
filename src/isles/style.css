@@ -543,3 +543,272 @@ form .primary {
     bottom: 5%;
   }
 }
+
+[hidden] {
+  display: none !important;
+}
+body.sailing :is(#journal, #trim, #wide, #undoLast),
+body.sailing #keys {
+  display: none;
+}
+body.sailing:after {
+  background: linear-gradient(#0a0e468c, transparent 30%, transparent 65%, #0c0c459e);
+}
+#launch,
+#controls button {
+  pointer-events: auto;
+  border-radius: 32px;
+  padding: 11px 20px;
+  background: #0a3452f0;
+  border: 1px solid #fff6c5a8;
+  font-size: 14px;
+  gap: 9px;
+  box-shadow: 0 3px 15px #041f3e45;
+}
+#launch,
+#results:not([hidden]) + #controls #retry {
+  background: linear-gradient(170deg, #ffec9e, #ffc258);
+  border-color: #fff8c9;
+  color: #663311;
+}
+#launch {
+  margin: 0 auto 9px;
+}
+#launch svg {
+  width: 19px;
+  height: 19px;
+}
+#launch span {
+  font-size: 12px;
+  border-left: 1px solid #aa650580;
+  padding-left: 10px;
+}
+#race,
+#field {
+  position: absolute;
+  top: max(env(safe-area-inset-top), 4vh);
+  z-index: 3;
+  pointer-events: none;
+  background: #09234bea;
+  border: 1px solid #fff2c484;
+  border-radius: 28px;
+}
+#race {
+  left: 50%;
+  translate: -50% 0;
+  width: min(65vw, 285px);
+  padding: 8px 23px 11px;
+}
+#field {
+  top: calc(max(env(safe-area-inset-top), 4vh) + 69px);
+  left: 3%;
+  padding: 7px 12px;
+  font-size: 12px;
+  color: #b3fff4;
+  background: #114660db;
+  border-color: #99fff5;
+}
+#clock {
+  display: flex;
+  align-items: center;
+  font:
+    bold 22px Georgia,
+    serif;
+  color: #ffda71;
+  gap: 9px;
+}
+#clock div {
+  margin-left: auto;
+  color: white;
+  font-variant-numeric: tabular-nums;
+}
+#meter {
+  margin-top: 5px;
+  background: #ffffff2b;
+  height: 4px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+#meter div {
+  height: 100%;
+  background: #ffcf64;
+  transform-origin: left;
+}
+#race.low #clock div {
+  color: #ff866c;
+}
+#race.low #meter div {
+  background: #ff866c;
+}
+#race.frozen #clock div {
+  color: #89fff2;
+}
+#race.frozen #meter div {
+  background: #89fff2;
+}
+#controls {
+  display: flex;
+  gap: 10px;
+  margin: 0 auto 10px;
+  justify-content: center;
+}
+#results {
+  margin: 0 auto 18px;
+  padding: 20px 26px;
+  border: 1px solid #ffe6a9b0;
+  background: #09234bea;
+  border-radius: 18px;
+}
+#results small {
+  color: #ffda71;
+}
+#results strong {
+  display: block;
+  font:
+    700 29px 'Hiragino Mincho ProN',
+    'Yu Mincho',
+    serif;
+  letter-spacing: 0.1em;
+  margin: 6px 0;
+}
+#results div {
+  font-size: 13px;
+}
+body.finished #bar {
+  top: 50%;
+  translate: -50% -50%;
+  bottom: auto;
+}
+body.finished #hint {
+  display: none;
+}
+body.sailing #radarButton {
+  pointer-events: none;
+  opacity: 1;
+}
+#best,
+#routeInfo {
+  text-align: center;
+  color: #99551f;
+  font-size: 13px;
+}
+#destinations .raceButton {
+  background: #ffdc85;
+  color: #71491a;
+  border-color: #d1983d;
+}
+@media (max-width: 760px) {
+  body.sailing header {
+    display: none;
+  }
+  #race {
+    left: 3%;
+    translate: 0;
+    width: min(65vw, 258px);
+    padding: 7px 18px 10px;
+  }
+  #clock {
+    font-size: 18px;
+  }
+  #field {
+    top: calc(max(env(safe-area-inset-top), 4vh) + 55px);
+    font-size: 11px;
+  }
+  #launch,
+  #controls button {
+    font-size: 13px;
+    padding: 9px 14px;
+  }
+  #destinations button {
+    font-size: 11px;
+    padding: 7px;
+  }
+}
+@media (max-height: 540px) {
+  #field {
+    font-size: 10px;
+  }
+  #race {
+    width: 207px;
+  }
+  #controls,
+  #launch {
+    margin-bottom: 4px;
+  }
+  #controls button,
+  #launch {
+    font-size: 12px;
+    padding: 6px 10px;
+  }
+  body.sailing #hint {
+    display: none;
+  }
+}
+.starbook {
+  margin: 18px 0 0;
+  border-top: 1px solid #dcc895;
+  padding: 14px 0 0;
+}
+#samples {
+  display: flex;
+  gap: 9px;
+  margin: 11px 0;
+  justify-content: center;
+}
+#samples button {
+  flex: 1;
+  padding: 8px;
+  background: #ffdd8a;
+  border: 1px solid #d6a838;
+  border-radius: 24px;
+  color: #74432a;
+}
+#moon {
+  font-size: 13px;
+}
+#next {
+  white-space: nowrap;
+}
+@media (max-width: 410px) {
+  #controls button {
+    padding: 9px 11px;
+    font-size: 12px;
+  }
+  #controls {
+    gap: 6px;
+  }
+  #results {
+    padding: 16px;
+  }
+  #results div {
+    font-size: 11px;
+  }
+}
+
+/* Leave the southern shore clear for aiming. Center the buttons only at the finish. */
+body.sailing:not(.finished) #bar {
+  left: 0;
+  width: 100%;
+  translate: none;
+}
+body.sailing #hint {
+  width: max-content;
+  margin: auto;
+}
+body.sailing:not(.finished) #controls {
+  position: absolute;
+  right: 3%;
+  bottom: 0;
+  margin: 0;
+}
+@media (pointer: coarse) {
+  body.sailing:not(.finished) #controls {
+    right: calc(3% + 70px);
+  }
+}
+@media (max-width: 760px) and (min-height: 541px) {
+  body.sailing:not(.finished) #controls {
+    right: 3%;
+    bottom: -57px;
+  }
+}

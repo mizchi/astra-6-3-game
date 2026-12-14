@@ -14,7 +14,8 @@ const vertexShader = `
   }
 `
 export function ocean() {
-  const clock = { value: 0 }
+  const clock = { value: 0 },
+    night = { value: 0 }
   const palettes = regions.map((r) =>
     [r.low, r.high, r.sky].map((c) => new T.Color(c).convertLinearToSRGB()),
   )
@@ -22,11 +23,11 @@ export function ocean() {
   const water = new T.Mesh(
     new T.PlaneGeometry(1150, 1150),
     new T.ShaderMaterial({
-      uniforms: { clock, low, high },
+      uniforms: { clock, low, high, night },
       vertexShader,
       fragmentShader: `
       varying vec3 vPos;
-      uniform float clock;
+      uniform float clock,night;
       uniform vec3 low,high;
       float hash(vec2 p){
         vec3 v=fract(p.xyx*vec3(.1031,.11369,.13787));
@@ -53,6 +54,14 @@ export function ocean() {
         c+=vec3(.11,.17,.15)*smoothstep(.89,.96,noise(p*vec2(.38,5.1)+vec2(.2,t)));
         c=mix(c,vec3(.41,.79,.89),smoothstep(48.,167.,d));
         c=mix(c,vec3(.89,.98,.97),smoothstep(155.,316.,d));
+        if (night>0.001) {
+          vec3 ink=mix(vec3(.035,.062,.208),vec3(.115,.37,.53),banks);
+          ink+=vec3(.1,.17,.25)*(wave-.44);
+          ink+=vec3(.29,.19,.5)*smoothstep(.71,.85,wave);
+          ink+=vec3(.36,.21,.3)*smoothstep(26.,148.,d);
+          ink+=vec3(.45,.85,1.)*smoothstep(.91,.99,noise(p*2.3))*smoothstep(.26,.7,wave);
+          c=mix(c,ink,night);
+        }
         gl_FragColor=vec4(c,1.);
       }`,
     }),
@@ -62,17 +71,30 @@ export function ocean() {
     new T.SphereGeometry(420, 30, 16),
     new T.ShaderMaterial({
       vertexShader,
-      uniforms: { heavens },
+      uniforms: { heavens, night },
       side: T.BackSide,
       depthWrite: false,
       fragmentShader: `
       varying vec3 vPos;
       uniform vec3 heavens;
+      uniform float night;
       void main(){
         vec3 ray=normalize(vPos-cameraPosition);
         vec3 c=mix(vec3(.92,.99,.96),heavens,smoothstep(-.018,.22,ray.y));
+        c=mix(c,mix(vec3(.68,.53,.86),vec3(.054,.09,.26),smoothstep(-.04,.19,ray.y)),night);
         float d=length(ray-normalize(vec3(-.54,.17,-1.)));
-        c+=vec3(1.,.81,.46)*(.56*exp(-d*8.)+.7*(1.-smoothstep(.039,.041,d)));
+        c+=vec3(1.,.81,.46)*(.56*exp(-d*8.)+.7*(1.-smoothstep(.039,.041,d)))*(1.-night);
+        if(night>.001) {
+          vec2 point=ray.xy/max(.01,-ray.z);
+          vec2 cell=point*54.;
+          float r=fract(sin(dot(floor(cell),vec2(87.4,261.7)))*7428.53);
+          float star=1.-smoothstep(.012,.094,length(fract(cell)-vec2(r*.65+.16,.45)));
+          vec2 moon=point-vec2(.09,.074);
+          float disc=1.-smoothstep(.030,.031,length(moon));
+          float cut=smoothstep(.028,.029,length(moon-vec2(.013,.009)));
+          c+=night*(vec3(.96,.96,.74)*disc*cut+vec3(.3,.44,.6)*exp(-length(moon)*23.));
+          c+=night*star*step(.76,r)*smoothstep(0.,.05,ray.y);
+        }
         gl_FragColor=vec4(c,1.);
       }`,
     }),
@@ -136,7 +158,14 @@ export function ocean() {
     }
   }
   const flock = birds.mesh()
-  function update(time: number, cam: T.Camera, region: (typeof regions)[number], dt: number) {
+  function update(
+    time: number,
+    cam: T.Camera,
+    region: (typeof regions)[number],
+    dt: number,
+    dark: boolean,
+  ) {
+    night.value += ((dark ? 1 : 0) - night.value) * (1 - Math.exp(-dt * 6))
     const colors = palettes[regions.indexOf(region)]
     const factor = time < 0.15 ? 1 : 1 - Math.exp(-dt * 0.87)
     low.value.lerp(colors[0], factor)

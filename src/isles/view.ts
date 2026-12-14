@@ -15,7 +15,9 @@ import {
 } from './world.ts'
 import { garden, orb, reef } from './scenery.ts'
 import { glider, ocean, whale } from './ocean.ts'
-import type { Flight } from './flight.ts'
+import { sparks, starlight, updraft } from './lights.ts'
+import { orbit, type Run, type Star } from './stars.ts'
+import { cruise as altitude, type Flight } from './flight.ts'
 
 function remove(g: T.Object3D) {
   g.removeFromParent()
@@ -110,7 +112,6 @@ function stroke(points: Point[], h: number, tone: string, width: number) {
   return b.mesh(false)
 }
 
-const altitude = 3.15
 export function view(canvas: HTMLCanvasElement, s: Sea) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   const scene = new T.Scene(),
@@ -129,6 +130,109 @@ export function view(canvas: HTMLCanvasElement, s: Sea) {
   plane.material.depthWrite = false
   plane.renderOrder = 5
   scene.add(...sea.objects, plane, shadow)
+  let run: Run | undefined
+  let focus: Point = { x: 0, z: 0 }
+  let span = 0
+  let clock = 0
+  const fields = new Map<Island, T.Group>()
+  const stars = new Map<
+    Star,
+    { light: T.Mesh; burst: ReturnType<typeof sparks>; trail: T.Mesh[]; hit?: number }
+  >()
+  const tracks = new T.Group()
+  scene.add(tracks)
+  const baseRing = ring(1.08, 0.115, '#a4fff6')
+  scene.add(baseRing)
+  function project(p: T.Vector3) {
+    p.project(camera)
+    return {
+      x: ((p.x + 1) * innerWidth) / 2,
+      y: ((1 - p.y) * innerHeight) / 2,
+      visible: p.z > 0 && p.z < 1,
+    }
+  }
+  function pickStar(x: number, y: number) {
+    let best: Star | undefined
+    let nearest = Math.max(31, innerHeight * 0.047)
+    for (const [star, obj] of stars) {
+      if (star.caught) continue
+      const p = project(obj.light.position.clone())
+      const d = Math.hypot(x - p.x, y - p.y)
+      if (p.visible && d < nearest) {
+        best = star
+        nearest = d
+      }
+    }
+    return best
+  }
+  function changeWorld(world: Sea, next?: Run) {
+    s = world
+    run = next
+    dirty = true
+    viewHeight = 0
+    for (const child of [...tracks.children]) remove(child)
+    stars.clear()
+    if (!run) return
+    const points = [run.flight.pos, ...run.course.shores.flatMap((a) => a.path)]
+    const mid = (axis: keyof Point) => {
+      const values = points.map((p) => p[axis])
+      return (Math.min(...values) + Math.max(...values)) / 2
+    }
+    focus = prevPos = { x: mid('x'), z: mid('z') }
+    span = Math.max(...points.map((p) => Math.abs(p.z - focus.z))) * 2
+    zoom = 1.21
+    for (const shore of run.course.shores) {
+      const path = [...shore.path, shore.path[0]]
+      tracks.add(stroke(path, 1.5, '#ff9d43', 0.17), stroke(path, 1.56, '#fff1ab', 0.075))
+    }
+    for (const star of run.stars) {
+      const light = starlight(star.height > altitude),
+        burst = sparks()
+      const trail = Array.from({ length: 7 }, (_, i) => {
+        const m = new T.Mesh(
+          new T.CircleGeometry(0.21 - i * 0.022, 6),
+          new T.MeshBasicMaterial({ color: i < 3 ? '#ffffcf' : '#ffb645' }),
+        )
+        tracks.add(m)
+        return m
+      })
+      for (const mesh of [light, burst, ...trail]) {
+        mesh.material.depthTest = false
+        mesh.material.depthWrite = false
+        mesh.material.transparent = true
+        mesh.renderOrder = mesh === light ? 4 : 3
+      }
+      tracks.add(light, burst)
+      stars.set(star, { light, burst, trail })
+    }
+  }
+  function drawStars(run: Run, t: number) {
+    for (const [star, obj] of stars) {
+      const { light, burst, trail } = obj
+      light.visible = !star.caught
+      light.position.set(star.pos.x, star.height, star.pos.z)
+      light.quaternion.copy(camera.quaternion)
+      light.rotateZ(Math.sin(run.elapsed * 2 + star.offset) * 0.14)
+      light.scale.setScalar((star === run.target ? 1.32 : 1) + Math.sin(t * 4 + star.offset) * 0.05)
+      for (let i = 0; i < trail.length; i++) {
+        const mesh = trail[i]
+        mesh.visible = !star.caught
+        if (star.caught) continue
+        const p = orbit(star, run.elapsed - 0.28 - i * 0.135)
+        mesh.position.set(p.x, star.height, p.z)
+        mesh.quaternion.copy(camera.quaternion)
+      }
+      burst.visible = star.caught
+      if (!star.caught) continue
+      obj.hit ??= t
+      const life = clamp((t - obj.hit) * 1.8)
+      burst.position.copy(light.position)
+      burst.quaternion.copy(camera.quaternion)
+      burst.rotateZ(life)
+      burst.scale.setScalar(0.28 + life * 1.7)
+      burst.material.opacity = 1 - life
+    }
+  }
   const ray = new T.Raycaster(),
     surface = new T.Plane(new T.Vector3(0, 1, 0), -altitude)
   function at(x: number, y: number): Point | null {
@@ -188,7 +292,7 @@ export function view(canvas: HTMLCanvasElement, s: Sea) {
         remove(g)
         chunks.delete(id)
       }
-    const around = seedsNear(s, p, 60)
+    const around = run ? [] : seedsNear(s, p, 60)
     for (const [id, obj] of seeds)
       if (!around.some((q) => q.id === id)) {
         remove(obj.base)
@@ -221,6 +325,18 @@ export function view(canvas: HTMLCanvasElement, s: Sea) {
       if (animal) scene.add(animal)
       lands.set(island, { root, mask: island.biome, born: dirty ? t : t - 1, whale: animal })
     }
+    for (const [island, field] of fields) {
+      if (!lands.has(island) || !s.links.get(island)?.length) {
+        remove(field)
+        fields.delete(island)
+      }
+    }
+    for (const island of lands.keys()) {
+      if (!s.links.get(island)?.length || fields.has(island)) continue
+      const field = updraft(island)
+      fields.set(island, field)
+      scene.add(field)
+    }
     last = p
     dirty = false
   }
@@ -228,9 +344,9 @@ export function view(canvas: HTMLCanvasElement, s: Sea) {
     let near: Seed | undefined,
       d = Infinity
     for (const obj of seeds.values()) {
-      const p = obj.symbol.getWorldPosition(new T.Vector3()).project(camera)
-      if (p.z > 1 || p.z < 0) continue
-      const delta = Math.hypot(x - ((p.x + 1) * innerWidth) / 2, y - ((1 - p.y) * innerHeight) / 2)
+      const p = project(obj.symbol.getWorldPosition(new T.Vector3()))
+      if (!p.visible) continue
+      const delta = Math.hypot(x - p.x, y - p.y)
       if (
         delta < d &&
         delta < Math.max(24, (innerHeight * 1.65) / camera.position.distanceTo(obj.base.position))
@@ -249,43 +365,61 @@ export function view(canvas: HTMLCanvasElement, s: Sea) {
     active: boolean,
     wide: boolean,
     boost: boolean,
+    night: boolean,
   ) {
     const p = f.pos
+    const tick = f.lifted || run?.finished ? 0 : dt
+    clock += tick
     if (dirty || length(last, p) > 5) refresh(p, t)
     if (!drawing || !viewHeight) {
       const tall = clamp(1.35 - camera.aspect)
-      zoom = lerp(zoom, wide ? 1.52 : active ? 1 : 0, 1 - Math.exp(-dt * 2.3))
-      const tilt = 0.298 + zoom * 0.434 + tall * 0.081
+      zoom = lerp(zoom, run ? 1.21 : wide ? 1.52 : active ? 1 : 0, 1 - Math.exp(-dt * 2.3))
+      const tilt = run ? 1.025 : 0.298 + zoom * 0.434 + tall * 0.081
       wind = lerp(wind, boost ? 1 : 0, 1 - Math.exp(-dt * 5))
       viewHeight = (14.2 + tall * 9 + zoom * (18 + tall * 11)) * (1 + wind * 0.08)
+      // Keep a whole short course in frame. Only pan when the glider leaves it.
+      let aim = p
+      if (run) {
+        viewHeight = Math.max(viewHeight, Math.min(102, Math.max(38 / camera.aspect, span * 1.56 + 3)))
+        const reach = (viewHeight - 7) * 0.36
+        const dx = reach * camera.aspect
+        aim = {
+          x: clamp(focus.x, p.x - dx, p.x + dx),
+          z: clamp(focus.z, p.z - reach * 0.7, p.z + reach),
+        }
+      }
       const distance = (viewHeight - altitude) / Math.tan(tilt + 0.178 - 0.111 * zoom)
       prevPos =
-        length(prevPos, p) > 44 || t < 0.1
-          ? p
+        length(prevPos, aim) > 44 || t < 0.1
+          ? aim
           : {
-              x: lerp(prevPos.x, p.x, 1 - Math.exp(-dt * 5)),
-              z: lerp(prevPos.z, p.z, 1 - Math.exp(-dt * 5)),
+              x: lerp(prevPos.x, aim.x, 1 - Math.exp(-dt * 5)),
+              z: lerp(prevPos.z, aim.z, 1 - Math.exp(-dt * 5)),
             }
       camera.position.set(prevPos.x, viewHeight, prevPos.z + distance)
       camera.rotation.x = -tilt
       camera.updateMatrixWorld()
     }
-    sea.update(t, camera, regionAt(s.key, p), dt)
+    sea.update(clock, camera, regionAt(s.key, p), dt, !!run || night)
+    if (run) drawStars(run, t)
+    baseRing.visible = f.height > altitude + 0.2
+    baseRing.position.set(p.x, 1.64, p.z)
+    for (const field of fields.values()) field.children[1].position.y = Math.sin(t * 3) * 0.47
     const diff = Math.atan2(Math.sin(f.heading - angle), Math.cos(f.heading - angle))
     angle += diff * (1 - Math.exp(-dt * 9))
     plane.rotation.set(
-      Math.sin(t * 2.4) * 0.047,
+      Math.sin(t * 2.4) * 0.047 + f.vertical * 0.036,
       -angle,
       clamp(-diff * 0.52, -0.64, 0.64) + 0.049 * Math.sin(t * 1.9),
       'YXZ',
     )
-    plane.position.set(p.x, altitude + 0.17 * Math.sin(t * 2), p.z)
+    plane.position.set(p.x, f.height + 0.17 * Math.sin(t * 2), p.z)
     plane.scale.setScalar(1 + zoom * 0.24)
     shadow.position.set(p.x + 0.61, 0.17, p.z + 0.54)
     shadow.rotation.z = angle
-    for (const fan of fans) fan.rotation.z += dt * 0.42
+    for (const fan of fans) fan.rotation.z += tick * 0.42
     for (const { symbol, disc, seed, base } of seeds.values()) {
-      symbol.position.y = 2.95 + Math.sin(t * 1.9 + seed.x) * 0.21
+      symbol.position.y = 2.95 + Math.sin(clock * 1.9 + seed.x) * 0.21
       symbol.quaternion.copy(camera.quaternion)
       symbol.rotateZ(0.13 * Math.sin(t * 1.4 + seed.z))
       base.scale.setScalar(clamp((55 - length(seed, p)) / 17, 0, 1))
@@ -298,17 +432,17 @@ export function view(canvas: HTMLCanvasElement, s: Sea) {
         1 - Math.pow(1 - amount, 3) + 0.1 * Math.sin(amount * Math.PI * 2),
       )
       if (land.whale) {
-        const a = t * 0.47 + island.id
+        const a = clock * 0.47 + island.id
         const r = island.radius + 3
         land.whale.position.set(
           island.center.x + Math.cos(a) * r,
-          5.1 + 0.93 * Math.sin(t * 1.7),
+          5.1 + 0.93 * Math.sin(clock * 1.7),
           island.center.z + Math.sin(a) * r,
         )
-        land.whale.rotation.set(0.22 * Math.cos(t * 1.7), -a + Math.PI, 0.12, 'YXZ')
+        land.whale.rotation.set(0.22 * Math.cos(clock * 1.7), -a + Math.PI, 0.12, 'YXZ')
       }
     }
-    if (f.moving || drawn !== f.trail || f.route.length) {
+    if (drawn !== f.trail || (!run?.finished && (f.moving || f.route.length))) {
       drawn = f.trail
       remove(outline)
       outline = new T.Group()
@@ -328,6 +462,8 @@ export function view(canvas: HTMLCanvasElement, s: Sea) {
   }
   return {
     draw,
+    changeWorld,
+    pickStar,
     at,
     pick,
     invalidate() {

@@ -1,7 +1,8 @@
 import { length, reefs, chunk, seedsNear, themes, type Point, type Sea } from './world.ts'
+import type { Run } from './stars.ts'
 import type { Flight } from './flight.ts'
 
-export function paint(canvas: HTMLCanvasElement, s: Sea, f: Flight, mini: boolean) {
+export function paint(canvas: HTMLCanvasElement, s: Sea, f: Flight, mini: boolean, run?: Run) {
   const size = mini ? 320 : 800
   if (canvas.width !== size) canvas.width = canvas.height = size
   const ctx = canvas.getContext('2d')!
@@ -67,10 +68,20 @@ export function paint(canvas: HTMLCanvasElement, s: Sea, f: Flight, mini: boolea
         ctx.fillText(String(a.id), x(a.center), z(a.center) - 8)
       }
     }
-  for (const p of seedsNear(s, f.pos, radius * 1.42)) {
-    circle(x(p), z(p), mini ? 7 : 6, '#fffbdf')
-    circle(x(p), z(p), mini ? 5.65 : 4.75, themes[p.bit].accent)
-  }
+  if (run) {
+    for (const star of run.stars) {
+      if (star.caught) continue
+      const u = x(star.pos) - half,
+        v = z(star.pos) - half
+      const scale = Math.min(1, (half - 28) / (Math.hypot(u, v) || 1))
+      circle(half + u * scale, half + v * scale, 11, '#874408')
+      circle(half + u * scale, half + v * scale, 8, '#fff697')
+    }
+  } else
+    for (const p of seedsNear(s, f.pos, radius * 1.42)) {
+      circle(x(p), z(p), mini ? 7 : 6, '#fffbdf')
+      circle(x(p), z(p), mini ? 5.65 : 4.75, themes[p.bit].accent)
+    }
   line(f.trail, 3, '#fff7c7')
   line([f.pos, ...f.route], 2, '#76f3ff')
   ctx.translate(half, half)

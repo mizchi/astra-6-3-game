@@ -1,6 +1,7 @@
 import {
   along,
   crossing,
+  contains,
   length,
   measure,
   threadLength,
@@ -10,7 +11,13 @@ import {
   type Sea,
 } from './world.ts'
 
+export const cruise = 3.15
+export const ceiling = 8.2
+
 export type Flight = {
+  height: number
+  vertical: number
+  lifted: boolean
   pos: Point
   heading: number
   moving: boolean
@@ -20,7 +27,18 @@ export type Flight = {
   automatic: boolean
 }
 export function launch(pos: Point): Flight {
-  return { pos, heading: 0, moving: false, trail: [pos], route: [], distance: 0, automatic: false }
+  return {
+    pos,
+    height: cruise,
+    vertical: 0,
+    lifted: false,
+    heading: 0,
+    moving: false,
+    trail: [pos],
+    route: [],
+    distance: 0,
+    automatic: false,
+  }
 }
 export function cut(f: Flight) {
   f.trail = [f.pos]
@@ -67,13 +85,41 @@ function record(f: Flight, s: Sea, onClose: (change: Change | null) => void) {
   }
 }
 
+// The rim belongs to the updraft too. A flight along a coast stays in the field.
+export function inField(s: Sea, p: Point) {
+  return s.islands.some((a) => {
+    if (!s.links.get(a)?.length || length(a.center, p) > a.radius + 1.4) return false
+    return (
+      contains(a.path, p) ||
+      a.path.some((q, i) => {
+        const b = a.path[(i + 1) % a.path.length]
+        const dx = b.x - q.x,
+          dz = b.z - q.z
+        const projection = ((p.x - q.x) * dx + (p.z - q.z) * dz) / (dx * dx + dz * dz || 1)
+        return length(p, along(q, b, Math.min(1, Math.max(0, projection)))) < 1.4
+      })
+    )
+  })
+}
+
+function rise(f: Flight, s: Sea, dt: number) {
+  f.lifted = inField(s, f.pos)
+  const gravity = f.lifted ? 30 : -30
+  f.vertical = (f.vertical + gravity * dt) / (1 + 2.2 * dt)
+  f.height += f.vertical * dt
+  if (f.height >= ceiling || f.height <= cruise) {
+    f.height = Math.min(ceiling, Math.max(cruise, f.height))
+    f.vertical = 0
+  }
+}
+
 export function fly(
   f: Flight,
   s: Sea,
   dt: number,
   dir: Point,
   boost: boolean,
-  onClose: (change: Change | null) => void,
+  onClose?: (change: Change | null) => void,
 ) {
   const mag = Math.hypot(dir.x, dir.z)
   if (mag > 0) {
@@ -94,7 +140,8 @@ export function fly(
     f.pos = along(f.pos, to, chunk / d)
     step -= chunk
     if (!mag && chunk === d) f.route.shift()
-    record(f, s, onClose)
+    if (onClose) record(f, s, onClose)
   }
   if (!f.route.length) f.automatic = false
+  rise(f, s, dt)
 }

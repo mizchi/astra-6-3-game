@@ -23,6 +23,16 @@ test('seeds change the living archipelago, survive a reload and split at the rem
   }
   await page.reload()
   await expect(total).toHaveText('3 / 8')
+  await page.getByRole('button', { name: /星渡り 6/ }).click()
+  await expect(page.locator('#caught')).toHaveText('0 / 6')
+  await page.keyboard.down('d')
+  await expect(page.locator('#seconds')).not.toHaveText('10.0')
+  await page.keyboard.up('d')
+  await page.keyboard.press('r')
+  await expect(page.locator('#seconds')).toHaveText('10.0')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#race')).not.toBeVisible()
+  await expect(total).toHaveText('3 / 8')
   await page.getByRole('button', { name: '海図を開く' }).click()
   await expect(page.getByText(/虹鯨の庭/)).toHaveCount(3)
   await page.getByRole('button', { name: '1 番の島をほどく' }).click()
@@ -71,4 +81,48 @@ test('touch and the offline copy', async ({ browser }) => {
   await page.getByRole('button', { name: '見渡す' }).tap()
   await expect(page.getByRole('button', { name: '見渡す' })).toHaveAttribute('aria-pressed', 'true')
   await context.close()
+})
+
+test('touching the high stars freezes the clock and unlocks night flight without adding islands', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    offline: true,
+  })
+  const page = await context.newPage()
+  const url = pathToFileURL(resolve('dist/WovenTides.html')).href
+  await page.goto(url + '?stars=3')
+  await expect(page.locator('#caught')).toHaveText('0 / 3')
+  await expect(page.locator('#seconds')).toHaveText('10.0')
+  await page.touchscreen.tap(242, 424)
+  await expect(page.locator('#caught')).toHaveText('1 / 3')
+  await expect(page.locator('#field')).toBeVisible()
+  const held = await page.locator('#seconds').innerText()
+  await page.touchscreen.tap(141, 390)
+  await expect(page.locator('#caught')).toHaveText('2 / 3')
+  await expect(page.locator('#seconds')).toHaveText(held)
+  await page.touchscreen.tap(153, 487)
+  await expect(page.locator('#results')).toContainText('夜航を解放')
+  await page.getByRole('button', { name: '次の海へ' }).tap()
+  await expect(page.locator('#caught')).toHaveText('0 / 6')
+  await page.getByRole('button', { name: '元の海へ' }).tap()
+  await page.goto(url)
+  await expect(page.locator('#total')).toHaveText('0 / 8')
+  await page.getByRole('button', { name: '島の図鑑' }).tap()
+  await expect(page.locator('#best')).toContainText('3 星')
+  await page.getByRole('button', { name: '昼の海に戻す' }).tap()
+  await expect(page.locator('dialog')).not.toBeVisible()
+  await context.close()
+})
+
+test('the southern star on the nine-star course can be clicked without leaving the race', async ({
+  page,
+}) => {
+  await page.goto('/isles/?stars=9')
+  await expect(page.locator('#caught')).toHaveText('0 / 9')
+  await page.mouse.click(710, 605)
+  await expect(page.locator('#caught')).toHaveText('1 / 9', { timeout: 7500 })
+  await expect(page.locator('#race')).toBeVisible()
 })
