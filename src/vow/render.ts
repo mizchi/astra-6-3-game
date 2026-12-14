@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { clamp, lerp, random } from '../game.ts'
-import { hall, gate, step } from './dungeon.ts'
+import { arena, gate, step } from './dungeon.ts'
 import { figure } from './figures.ts'
 import { chapel, flames, skies } from './chapel.ts'
 import { dispose, uniforms, tau, glow } from './forge.ts'
@@ -129,9 +129,14 @@ export function render(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement) {
       crit: '#ffbc31',
       drop: '#ffffff',
       slash: '#ffcf66',
+      hitstop: '#fff2ab',
+      salvo: '#84e8ff',
+      spark: '#8feaff',
     }[e.type]
     ctx.globalAlpha = clamp(1.28 - a * 1.34)
-    if (e.type === 'slash') {
+    if (e.type === 'salvo') {
+      flare(pt.x, pt.y, unit * (1 - a) * 1.45, ink)
+    } else if (e.type === 'slash') {
       const third = e.text === '3',
         s = e.text === '2' ? 1 : -1
       const arc = third ? tau : 3.32
@@ -153,6 +158,10 @@ export function render(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement) {
       ctx.shadowBlur = 0
       ctx.globalCompositeOperation = 'source-over'
     } else if (e.type !== 'drop') {
+      if (e.type === 'spark') {
+        flare(pt.x, pt.y, unit * (1 - a) * 1.12, ink)
+        if (r > 1) ring(e, r * Math.sqrt(a), ink, 1.3, ink + '19')
+      }
       if (['ember', 'ash', 'frost', 'seal', 'heal', 'level', 'roll', 'parry'].includes(e.type)) {
         const d = r * (1 - (1 - a) ** 3)
         ring(e, d, ink, 2, ink + '26')
@@ -192,13 +201,17 @@ export function render(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement) {
     ctx.globalAlpha = 1
   }
   function push(e: Effect) {
+    if (e.type === 'hitstop') {
+      shake = Math.max(shake, (e.size ?? 0) * 2.1)
+      return
+    }
     if (e.type === 'wound' || e.type === 'crit' || e.type === 'ember' || e.type === 'ash')
       shake = Math.max(shake, e.type === 'wound' ? 0.19 : 0.105)
     fx.push({
       ...e,
       at: t,
       life:
-        e.type === 'slash'
+        e.type === 'slash' || e.type === 'salvo' || e.type === 'spark'
           ? 0.205
           : e.type === 'drop'
             ? 1.65
@@ -213,11 +226,11 @@ export function render(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement) {
     t += dt
     const p = b.player,
       act = Math.floor(b.depth / 3),
-      id = b.seed + '/' + b.depth
-    const c = hall(b.seed, b.depth)
+      c = arena(b),
+      id = b.seed + '/' + b.depth + '/' + c.narrow
     if (!area || id !== location) {
       if (area) dispose(area.root)
-      area = chapel(b.seed, b.depth)
+      area = chapel(b.seed, b.depth, c.narrow)
       scene.add(area.root)
       location = id
       cx = p.x
@@ -298,6 +311,26 @@ export function render(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement) {
     vignette.addColorStop(1, '#030307e1')
     ctx.fillStyle = vignette
     ctx.fillRect(0, 0, w, h)
+    for (const q of b.shrines) {
+      const v = project(q, 0.77 + Math.sin(t * 3) * 0.16)
+      ring(q, 1.2, '#74dfff', 1.8, '#368cdb44')
+      ring(q, 1 + Math.sin(t * 4) * 0.1, '#78dae4', 1)
+      flare(v.x, v.y, unit * 1.5, '#29b8ff')
+      label('✦', v.x, v.y + 9, '#daffff', 25)
+    }
+    for (const q of b.fields) {
+      const after = q.type === 'after'
+      const ink = after ? '#d389ff' : '#ff8122'
+      const radius = q.radius * (after ? 1 - q.left * 1.9 : 1)
+      ring(q, radius, ink + '9e', 1.4, ink + '16')
+      for (let j = 0; j < 9; j++) {
+        const v = project(
+          step(q, t * 0.8 + j * 2.4, radius * (0.2 + j / 12)),
+          0.19 + Math.sin(j * 15 + t * 8) * 0.16,
+        )
+        flare(v.x, v.y, unit * (after ? 0.38 : 0.56), ink)
+      }
+    }
     if (cursor) ring(cursor, 0.32, '#ffda8f', 1.8)
     for (const f of b.foes) {
       if (f.elite || f.kind === 'lord' || f.id === hover) ring(f, f.size * 0.66, '#db8828', 1.4)
@@ -374,6 +407,29 @@ export function render(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement) {
       }
       if (f.marks) label('♦'.repeat(f.marks), a.x, a.y - 4, '#ffb246', 15)
     }
+    ctx.globalCompositeOperation = 'lighter'
+    for (const m of b.missiles) {
+      const h = (time: number) => 1.02 + 0.82 * Math.sin((Math.PI * time) / m.duration)
+      const a = project(m, h(m.time))
+      let prev = project(m.trail[0], h(m.time - (m.trail.length - 1) / 60))
+      for (let i = 1; i < m.trail.length; i++) {
+        const q = project(m.trail[i], h(m.time - (m.trail.length - i - 1) / 60))
+        ctx.beginPath()
+        ctx.moveTo(prev.x, prev.y)
+        ctx.lineTo(q.x, q.y)
+        const k = i / m.trail.length
+        ctx.strokeStyle = '#166fff7a'
+        ctx.lineWidth = unit * 0.24 * k
+        ctx.stroke()
+        ctx.strokeStyle = '#a4ffff'
+        ctx.lineWidth = unit * 0.075 * k
+        ctx.stroke()
+        prev = q
+      }
+      flare(a.x, a.y, unit * 0.91, '#42aeff')
+      flare(a.x, a.y, unit * 0.31, '#efffff')
+    }
+    ctx.globalCompositeOperation = 'source-over'
     for (const q of b.bolts) {
       const a = project(q, 0.94)
       flare(a.x, a.y, unit * 0.73, '#bb50ff')

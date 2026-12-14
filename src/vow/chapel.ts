@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { random } from '../game.ts'
 import { Forge, solid, tau, iron, black, brass, glow, type V } from './forge.ts'
-import { hall, radius, gate } from './dungeon.ts'
+import { hall, radius, gate, aisle } from './dungeon.ts'
 
 export const flames = ['#ff691e', '#51caff', '#ff3922']
 export const skies = ['#94acd8', '#92ceff', '#df8b7b']
@@ -298,7 +298,7 @@ function arch(b: Forge, x: number, z: number, width: number, y: number) {
     b.rod(point(i, 0.1, 0.29), point(i + 1, 0.1, 0.29), 0.043, brass)
   }
 }
-export function chapel(seed: number, index: number) {
+export function chapel(seed: number, index: number, narrow: boolean) {
   const act = Math.floor(index / 3),
     rand = random(seed + 113 * index)
   const c = hall(seed, index),
@@ -346,6 +346,19 @@ export function chapel(seed: number, index: number) {
     glow(root, x, 1.84 * k, z, flames[act], 6 * k, 0.76)
   }
   for (const d of [-1, 1]) {
+    if (narrow) {
+      const x = d * (aisle + 0.96)
+      for (let i = -3; i <= 3; i++) {
+        const z = i * 2.63
+        b.box(x, 0, z, 1.9, 0.38, 2.6, black)
+        b.box(x, 0.38, z, 1.65, 0.65, 2.37, iron)
+        b.box(x, 1.03, z, 1.85, 0.12, 2.54, '#786454')
+        b.box(x, 1.15, z, 1.59, 0.13, 2.22, '#443e40')
+        b.box(x, 1.28, z, 0.1, 0.04, 1.7, brass)
+        b.box(x, 1.28, z - 0.33, 0.89, 0.04, 0.1, brass)
+        if (i % 2 === 0) fire(x + 0.45 * d, z, 1.04)
+      }
+    }
     for (const v of [-1, 1]) {
       fire(7.55 * d, 5.65 * v, 1)
       fire(d * 2.92 - c.x, v * 8.26, 0.66)

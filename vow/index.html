@@ -45,6 +45,15 @@
             d="M24 3 45 11l-7 13-6-3 4 19-12 5-12-5 4-19-6 3L3 11ZM16 7l8 11 8-11M24 18v24M13 30l11 5 11-5"
           />
         </symbol>
+        <symbol id="constellation" viewBox="0 0 48 48">
+          <path d="M24 3l6 6-6 6-6-6Z M24 15v4M9 26v-7h30v7M9 34v6M39 34v6" />
+          <path d="M9 25l5 5-5 5-5-5ZM39 25l5 5-5 5-5-5Z M4 40h10M34 40h10" />
+        </symbol>
+        <symbol id="salvo" viewBox="0 0 48 48">
+          <path
+            d="M24 45V16M21 40 8 24M27 40l13-16M24 3l5 8-5 7-5-7ZM3 14l9 4-1 8-7-3ZM45 14l-9 4 1 8 7-3Z"
+          />
+        </symbol>
         <symbol id="pause" viewBox="0 0 48 48"><path d="M14 10v28M34 10v28" stroke-width="6" /></symbol>
         <symbol id="crest" viewBox="0 0 100 100">
           <circle cx="50" cy="46" r="29" />
@@ -78,6 +87,10 @@
         <div id="objective"></div>
       </div>
       <div id="actions">
+        <button id="form" title="戦闘スタイル変更 (R)" hidden></button>
+        <button id="tree" aria-label="スキルツリー" title="スキルツリー (T)">
+          <svg><use href="#constellation" /></svg>
+        </button>
         <button id="pack" aria-label="装備と加護" title="装備と加護 (I)">
           <svg><use href="#armor" /></svg>
         </button>
@@ -85,7 +98,9 @@
           <svg><use href="#pause" /></svg>
         </button>
       </div>
-      <canvas id="radar" width="288" height="288" aria-label="周囲の敵"></canvas>
+      <button id="atlas" title="巡礼図 (M)" aria-label="巡礼図">
+        <canvas id="radar" width="288" height="288"></canvas>
+      </button>
       <div id="boss" hidden>
         <strong></strong>
         <div><i></i></div>

@@ -1,9 +1,21 @@
-import { ascend, blank, choose, countMarks, enter, frostCost, tick, save } from './battle.ts'
-import { acts, lords, dist, gate, hall } from './dungeon.ts'
-import { equip, fresh, inks, level, needed, rarity, slots, slotName, traits } from './loot.ts'
+import {
+  ascend,
+  blank,
+  choose,
+  countMarks,
+  pickRoute,
+  switchForm,
+  enter,
+  frostCost,
+  tick,
+  save,
+} from './battle.ts'
+import { acts, lords, dist, gate, arena, branch, itinerary, routes, aisle } from './dungeon.ts'
+import { equip, fresh, inks, level, needed, rarity, slots, slotName } from './loot.ts'
+import { trees, traits, branches } from './skills.ts'
 import { render } from './render.ts'
 import { Music } from './music.ts'
-import type { Battle, Input, Item, Point, Save } from './types.ts'
+import type { Battle, Input, Item, Point, Route, Save } from './types.ts'
 
 const $ = (id: string) => document.getElementById(id)!
 const panel = document.querySelector('dialog')!
@@ -94,11 +106,35 @@ function announce(sub: string, name: string) {
 function room(b: Battle) {
   reset()
   remember(b)
+  syncForm(b)
   const act = Math.floor(b.depth / 3)
   announce(
     'ACT  ' + ['I', 'II', 'III'][act] + '    ✦    ' + ((b.depth % 3) + 1) + '/3',
-    b.depth % 3 === 2 ? lords[act] : acts[act],
+    b.depth % 3 === 2 ? lords[act] : areaName(b),
   )
+}
+function areaName(b: Battle) {
+  const path = branch(b)
+  const act = Math.floor(b.depth / 3)
+  return path ? routes[path].names[act] : acts[act]
+}
+function syncForm(b: Battle) {
+  const ranged = b.ranged
+  $('form').hidden = !b.traits.includes('lance')
+  $('form').innerHTML = '<svg><use href="#' + (ranged ? 'strike' : 'salvo') + '"/></svg>'
+  $('form').setAttribute('aria-label', ranged ? '近接に切り替え' : '遠隔に切り替え')
+  const a = $('attack')
+  a.className = ranged ? 'blue' : 'amber'
+  a.querySelector('use')!.setAttribute('href', ranged ? '#salvo' : '#strike')
+  const name = ranged ? '流星' : '連斬'
+  a.setAttribute('aria-label', name)
+  a.querySelector('span')!.textContent = name
+}
+function toggleForm() {
+  if (!game || !game.traits.includes('lance')) return
+  switchForm(game)
+  syncForm(game)
+  announce('STANCE', game.ranged ? '流星群' : '連斬')
 }
 function start(b: Battle) {
   audio.open()
@@ -140,16 +176,21 @@ function guide() {
  <b>霜環　E</b><span>周囲の敵を凍らせて印を刻む。霊力は斬撃で回復。</span>
  <b>回避　Space</b><span>移動方向に転がる。赤い円が満ちる瞬間に回避すると、攻撃した敵に印を三つ刻む。</span>
  <b>聖杯　Q</b><span>生命を47%回復。14体倒すか次の間に進むと補充。</span>
+ <b>加護　T</b><span>各間の戦闘後に一つ習得。奥義は各系統で一つまで。流星群を習得すると R か右上の切替ボタンで近接と遠隔を選べる。</span>
+ <b>巡礼図　M</b><span>ミニマップを押して道を確認。各章の分岐で次の間とボス戦の有利な条件が決まる。</span>
  <b>装備　I</b><span>拾った装備は性能の総合値で自動装着。控えの装備は上位15個まで所持。</span></div>
  <p class="note">各部屋の入口で自動保存。Esc で一時停止。</p>`
 }
 function pause() {
   const b = game
-  if (!b || b.phase === 'choice' || b.phase === 'fallen' || b.phase === 'victory') return
+  if (!b || b.phase === 'route' || b.phase === 'choice' || b.phase === 'fallen' || b.phase === 'victory')
+    return
   modal('PILGRIMAGE', '一時停止', [
     ['戦いに戻る', close],
     ['遊び方', guide],
     ['装備', pack],
+    ['スキルツリー', tree],
+    ['巡礼図', atlas],
     [
       audio.enabled ? '音を切る' : '音を入れる',
       () => {
@@ -220,27 +261,157 @@ function pack() {
   })
   c.append(bag)
 }
+function tree() {
+  const b = game
+  if (!b) return
+  const choosing = b.phase === 'choice'
+  modal('BLESSINGS    ✦    ' + b.traits.length + ' / 8', 'スキルツリー', [
+    [choosing ? '加護を選ぶ画面へ' : '戦いに戻る', choosing ? () => reward(b) : close],
+    ['巡礼図', atlas],
+  ])
+  const c = $('content')
+  c.innerHTML =
+    '<div class="grove"></div><div class="detail" aria-live="polite"></div><p class="note">各系統の奥義は一つまで。別の系統も同時に習得できます。</p>'
+  const grove = c.querySelector('.grove')!
+  const detail = c.querySelector('.detail')!
+  const nodes = branches(b.traits)
+  for (const family of trees) {
+    const el = document.createElement('section')
+    el.className = 'tree ' + family.color
+    el.innerHTML = '<h3>' + family.name + '</h3>'
+    for (const n of nodes.filter((node) => node.tree === family)) {
+      const btn = document.createElement('button')
+      const [name, desc, icon] = traits[n.key]
+      const state =
+        n.state === 'learned'
+          ? '習得済み'
+          : n.state === 'open'
+            ? '習得可能'
+            : n.state === 'sealed'
+              ? '封印中'
+              : traits[n.parent!][0] + ' が必要'
+      btn.className = 'node ' + n.state
+      btn.innerHTML = '<svg><use href="#' + icon + '"/></svg>' + name
+      btn.setAttribute('aria-label', name + ' ' + state)
+      btn.onclick = () => {
+        grove.querySelector('.selected')?.classList.remove('selected')
+        btn.classList.add('selected')
+        detail.innerHTML = '<b>' + (n.rival ? '奥義　' : '') + name + '</b>　' + state + '<br>' + desc
+      }
+      el.append(btn)
+    }
+    grove.append(el)
+  }
+  ;(grove.querySelector<HTMLButtonElement>('.node.open') ??
+    grove.querySelector<HTMLButtonElement>('.node'))!.click()
+}
+function atlas() {
+  const b = game
+  if (!b) return
+  const choosing = b.phase === 'route'
+  const act = Math.floor(b.depth / 3)
+  modal(
+    choosing ? 'ACT  ' + ['I', 'II', 'III'][act] + '   ✦   ' + acts[act] : 'PILGRIMAGE',
+    choosing ? '次の道を選ぶ' : '巡礼図',
+    choosing
+      ? []
+      : [
+          [
+            b.phase === 'choice' ? '加護を選ぶ画面へ' : '戦いに戻る',
+            b.phase === 'choice' ? () => reward(b) : close,
+          ],
+          ['スキルツリー', tree],
+        ],
+  )
+  const c = $('content')
+  if (choosing) {
+    c.innerHTML = '<p>北の門の先で、' + lords[act] + 'の力を一つ封じる。</p><div class="fork"></div>'
+    for (const id of ['crypt', 'spire'] as Route[]) {
+      const r = routes[id]
+      const el = document.createElement('button')
+      el.className = 'choice ' + (id === 'crypt' ? 'fire' : 'blue')
+      el.innerHTML =
+        '<svg><use href="#' +
+        (id === 'crypt' ? 'strike' : 'crest') +
+        '"/></svg><strong>' +
+        r.names[act] +
+        '</strong>' +
+        r.encounter +
+        '<small>対ボス　' +
+        r.boon +
+        '</small>'
+      el.onclick = () => {
+        pickRoute(b, id)
+        close()
+        announce('北の門へ', r.names[act])
+      }
+      c.querySelector('.fork')!.append(el)
+    }
+    return
+  }
+  c.innerHTML = acts
+    .map((name, i) => {
+      const path = b.routes[i]
+      const route = (id: Route) =>
+        '<span class="' +
+        (id === path ? 'chosen' : path ? 'skipped' : '') +
+        '">' +
+        routes[id].names[i] +
+        '</span>'
+      return (
+        '<div class="stage ' +
+        (act === i ? 'current' : '') +
+        '"><b>' +
+        ['Ⅰ', 'Ⅱ', 'Ⅲ'][i] +
+        '　' +
+        name +
+        '</b>　' +
+        (act === i ? '現在地 ' + ((b.depth % 3) + 1) + '/3' : i < act ? '踏破' : '未到達') +
+        '<div>↙　' +
+        route('crypt') +
+        '　／　' +
+        route('spire') +
+        '　↘</div>' +
+        lords[i] +
+        (path ? '　·　' + routes[path].boon : '') +
+        '</div>'
+      )
+    })
+    .join('')
+}
 function reward(b: Battle) {
-  modal('CHAMBER  ' + (b.depth + 1) + '    ✦    CLEARED', '加護を一つ選ぶ', [])
+  modal('CHAMBER  ' + (b.depth + 1) + '    ✦    CLEARED', '加護を一つ選ぶ', [
+    ['スキルツリーを見る', tree],
+  ])
   const c = $('content')
   const box = document.createElement('div')
   box.className = 'choices'
-  b.offers.forEach((key, i) => {
+  const nodes = branches(b.traits)
+  for (const key of b.offers) {
     const [name, desc, icon] = traits[key]
+    const n = nodes.find((v) => v.key === key)!
     const el = document.createElement('button')
-    el.className =
-      'choice ' +
-      { burst: 'fire', strike: 'amber', dash: 'violet', heal: 'red', armor: 'amber', frost: 'blue' }[
-        icon
-      ]
-    el.innerHTML = '<svg><use href="#' + icon + '"/></svg><strong>' + name + '</strong>' + desc
+    el.className = 'choice ' + n.tree.color
+    el.innerHTML =
+      '<svg><use href="#' +
+      icon +
+      '"/></svg><small>' +
+      n.tree.name +
+      (n.rival ? '　奥義' : '') +
+      '</small><strong>' +
+      name +
+      '</strong>' +
+      desc +
+      (n.rival ? '<small>封印　' + traits[n.rival][0] + '</small>' : '')
     el.onclick = () => {
       choose(b, key)
+      syncForm(b)
+      if (b.phase === 'route') return atlas()
       close()
-      announce('BLESSING   ' + (i + 1), name)
+      announce('BLESSING   ' + b.traits.length, name)
     }
     box.append(el)
-  })
+  }
   c.append(box)
   const hint = document.createElement('p')
   hint.className = 'note'
@@ -289,9 +460,13 @@ $('sound').onclick = () => {
 }
 $('pauseBtn').onclick = pause
 $('pack').onclick = pack
+$('tree').onclick = tree
+$('form').onclick = toggleForm
+$('atlas').onclick = atlas
 panel.oncancel = (e) => {
   e.preventDefault()
-  if (game && ['choice', 'fallen', 'victory'].includes(game.phase)) return
+  if (game?.phase === 'choice') return reward(game)
+  if (game && ['route', 'fallen', 'victory'].includes(game.phase)) return
   close()
 }
 
@@ -399,6 +574,9 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space') e.preventDefault()
   keys.add(e.code)
   if (e.code === 'Escape' || e.code === 'KeyP') pause()
+  if (e.code === 'KeyR') toggleForm()
+  if (e.code === 'KeyT') tree()
+  if (e.code === 'KeyM') atlas()
   if (e.code === 'KeyI') pack()
   if (e.code === 'KeyJ') queueStrike()
   if (e.code === 'KeyE') input.frost = true
@@ -453,7 +631,7 @@ function map(b: Battle) {
   radar.translate(-c.x * 9, -c.z * 9)
   radar.strokeStyle = '#c2ad8678'
   radar.lineWidth = 2
-  const centre = hall(b.seed, b.depth)
+  const centre = arena(b)
   radar.beginPath()
   for (const [x, z] of [
     [-6, -9],
@@ -465,13 +643,15 @@ function map(b: Battle) {
     [-9, 6],
     [-9, -6],
   ])
-    radar.lineTo((x + centre.x) * 9, (z + centre.z) * 9)
+    radar.lineTo(((centre.narrow ? Math.sign(x) * aisle : x) + centre.x) * 9, (z + centre.z) * 9)
   radar.closePath()
   radar.stroke()
   if (b.phase === 'clear') {
     radar.fillStyle = '#efc161'
     radar.fillRect(-10, r.z * 9, 20, 8)
   }
+  radar.fillStyle = '#7aedff'
+  for (const q of b.shrines) radar.fillRect(q.x * 9 - 4, q.z * 9 - 4, 8, 8)
   for (const f of b.foes) {
     radar.fillStyle = f.kind === 'lord' || f.elite ? '#ffbd49' : '#e9543a'
     radar.beginPath()
@@ -505,7 +685,7 @@ function hud(b: Battle) {
     'chapter',
     'ACT ' + ['I', 'II', 'III'][act] + '   ✦   LV. ' + lv + (b.loop ? '   +' + b.loop : ''),
   )
-  text('area', acts[act])
+  text('area', areaName(b))
   text(
     'objective',
     '第 ' +
@@ -535,16 +715,24 @@ function hud(b: Battle) {
     $('boss').firstElementChild!.textContent = lords[act] + (lord.enraged ? '　✦ 狂乱' : '')
     $('boss').querySelector('i')!.style.width = (100 * lord.hp) / lord.max + '%'
   }
+  const path = itinerary(b)
+  const action = b.ranged ? '流星' : '連斬'
   const touch = matchMedia('(pointer:coarse)').matches
   text(
     'hint',
     b.phase === 'ready'
-      ? touch
-        ? 'ドラッグで移動　連斬を長押しで攻撃'
-        : 'WASD  移動　／　J 長押し  追撃　／　Space  回避'
+      ? path && b.depth % 3 === 2
+        ? '封印　✦　' + routes[path].boon
+        : b.ranged
+          ? touch
+            ? '流星を長押し　／　右上の剣で近接に切替'
+            : 'J 長押し  追尾弾　／　R  近接に切替'
+          : touch
+            ? 'ドラッグで移動　連斬を長押しで攻撃'
+            : 'WASD  移動　／　J 長押し  追撃　／　Space  回避'
       : b.phase === 'clear'
         ? touch
-          ? '連斬を長押しして北の門へ'
+          ? action + 'を長押しして北の門へ'
           : 'J 長押しで北の門へ'
         : b.depth === 0 && marks > 1 && !p.burst
           ? touch
@@ -567,13 +755,24 @@ function frame(now: number) {
   const depth = b.depth
   controls(b)
   elapsed += dt
-  freeze = Math.max(0, freeze - dt)
-  buffer += freeze > 0 ? dt * 0.18 : dt
+  // Keep sampling inputs and showing hit sparks while the combat clock is stopped.
+  const heldTime = Math.min(freeze, dt)
+  freeze -= heldTime
+  buffer += dt - heldTime
   while (buffer >= 1 / 60) {
+    const first = b.events.length
     tick(b, input, 1 / 60)
+    for (let i = first; i < b.events.length; i++) {
+      const event = b.events[i]
+      if (event.type === 'hitstop') freeze = event.size!
+    }
     if (b.player.pending) queued = false
     clearActions()
     buffer -= 1 / 60
+    if (freeze > 0) {
+      buffer = 0
+      break
+    }
     if (b.depth !== depth) {
       room(b)
       buffer = 0
@@ -583,8 +782,6 @@ function frame(now: number) {
   for (const e of b.events) {
     view.push(e)
     audio.sound(e)
-    if (e.type === 'crit' || e.type === 'rain') freeze = 0.058
-    if (e.type === 'impact' && e.size && e.size > 1) freeze = 0.032
   }
   b.events.length = 0
   audio.tick()

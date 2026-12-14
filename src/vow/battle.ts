@@ -1,7 +1,8 @@
 import { random } from '../game.ts'
-import { hall, gate, dist, dir, step, walk, confine } from './dungeon.ts'
-import { collect, refresh, stats, level, options, rollItem } from './loot.ts'
-import type { Battle, Save, Point, Attack, Foe, Input, Kind, Pulse, Trait } from './types.ts'
+import { arena, branch, itinerary, gate, dist, dir, step, walk, confine } from './dungeon.ts'
+import { collect, refresh, stats, level, rollItem } from './loot.ts'
+import { options } from './skills.ts'
+import type { Route, Battle, Save, Point, Attack, Foe, Input, Kind, Pulse, Trait } from './types.ts'
 
 export const blank: Input = {
   move: { x: 0, z: 0 },
@@ -13,8 +14,20 @@ export const blank: Input = {
 }
 const tau = Math.PI * 2
 export function save(b: Save): Save {
-  const { seed, depth, kills, xp, seconds, loop, gear, traits, bag } = b
-  return { seed, depth, kills, xp, seconds, loop, gear: { ...gear }, traits: [...traits], bag: [...bag] }
+  const { seed, depth, kills, xp, seconds, loop, gear, traits, bag, routes, ranged } = b
+  return {
+    seed,
+    depth,
+    kills,
+    xp,
+    seconds,
+    loop,
+    ranged,
+    routes: [...routes],
+    gear: { ...gear },
+    traits: [...traits],
+    bag: [...bag],
+  }
 }
 export function enter(data: Save): Battle {
   const build = stats(data)
@@ -23,6 +36,11 @@ export function enter(data: Save): Battle {
     stats: build,
     rng: random(data.seed + data.depth * 919 + data.loop * 10013),
     omens: [],
+    missiles: [],
+    fields: [],
+    scorch: 0,
+    shrines:
+      branch(data) === 'spire' ? [-Math.PI / 2, 0, Math.PI / 2].map((a) => step(arena(data), a, 6)) : [],
     omenTime: 2.3,
     phase: 'ready',
     offers: [],
@@ -37,7 +55,7 @@ export function enter(data: Save): Battle {
     drops: [],
     player: {
       x: 0,
-      z: hall(data.seed, data.depth).z + 5.8,
+      z: arena(data).z + 5.8,
       hp: build.hp,
       soul: 65,
       flasks: 2,
@@ -69,7 +87,7 @@ function spawn(b: Battle, kind: Kind, p: Point, elite = false) {
   const tier = b.depth
   const size = { hollow: 0.87, seer: 1, guard: 1.24, lord: 2.05 }[kind] * (elite ? 1.16 : 1)
   const hp = Math.ceil(
-    { hollow: 43, seer: 52, guard: 123, lord: 820 }[kind] *
+    { hollow: 43, seer: 52, guard: 123, lord: 1460 + tier * 65 }[kind] *
       (1 + tier * 0.22) *
       (elite ? 1.7 : 1) *
       (1 + b.loop * 0.85) *
@@ -97,29 +115,47 @@ function spawn(b: Battle, kind: Kind, p: Point, elite = false) {
   if (b.phase === 'fight') emit(b, p, 'seal', 1.15)
 }
 function wave(b: Battle) {
-  const center = hall(b.seed, b.depth)
+  const center = arena(b)
   const boss = b.depth % 3 === 2
   if (boss) spawn(b, 'lord', { x: center.x, z: center.z - 2.4 })
-  const count = boss ? 2 + Math.floor(b.depth / 3) : 5 + (b.depth % 3) + Math.floor(b.depth / 3) + b.wave
+  const route = branch(b)
+  const count = boss
+    ? 2 + Math.floor(b.depth / 3)
+    : 5 + (route === 'crypt' ? 3 : b.depth % 3) + Math.floor(b.depth / 3) + b.wave
   for (let i = 0; i < count; i++) {
     const a = ((i + 0.5) / count - 0.5) * (b.wave ? tau : 4.4)
     const p = step(center, a, b.wave ? 7.6 : 3.3 + b.rng() * 2.8)
-    const kind: Kind = boss
-      ? 'hollow'
-      : i === 1 && (b.depth > 0 || b.wave)
-        ? 'guard'
-        : i === Math.floor(count / 2) || (i === 3 && b.depth > 3)
-          ? 'seer'
-          : 'hollow'
+    confine(center, p)
+    let kind: Kind = 'hollow'
+    if (route === 'spire') {
+      if (i % 2 === 1) kind = 'seer'
+    } else if (route === 'crypt') {
+      if (i === 1 || i === count - 2) kind = 'guard'
+    } else if (!boss) {
+      if (i === 1 && (b.depth > 0 || b.wave)) kind = 'guard'
+      else if (i === Math.floor(count / 2) || (i === 3 && b.depth > 3)) kind = 'seer'
+    }
     spawn(b, kind, p, b.wave > 0 && i === 1)
   }
 }
 export function choose(b: Battle, trait: Trait) {
   if (b.phase !== 'choice' || !b.offers.includes(trait)) return
   b.traits.push(trait)
+  if (trait === 'lance') b.ranged = true
   refresh(b)
   b.offers = []
+  b.phase = b.depth % 3 === 0 ? 'route' : 'clear'
+}
+export function pickRoute(b: Battle, route: Route) {
+  if (b.phase !== 'route') return
+  b.routes[Math.floor(b.depth / 3)] = route
   b.phase = 'clear'
+}
+export function switchForm(b: Battle) {
+  if (!b.traits.includes('lance')) return
+  b.ranged = !b.ranged
+  b.player.pending = false
+  b.player.combo = 0
 }
 export function nextHall(b: Battle) {
   if (b.phase !== 'clear' || b.depth >= 8) return
@@ -130,7 +166,15 @@ export function nextHall(b: Battle) {
   Object.assign(b, next)
 }
 export function ascend(b: Battle) {
-  return enter({ ...save(b), seed: b.seed + 37, depth: 0, loop: b.loop + 1, traits: [] })
+  return enter({
+    ...save(b),
+    seed: b.seed + 37,
+    depth: 0,
+    loop: b.loop + 1,
+    traits: [],
+    routes: [],
+    ranged: false,
+  })
 }
 function damage(b: Battle, f: Foe, base: number, mark = 0, push = 0) {
   if (f.hp <= 0) return
@@ -145,7 +189,7 @@ function damage(b: Battle, f: Foe, base: number, mark = 0, push = 0) {
   f.marks = Math.min(3, f.marks + mark)
   if (push && f.kind !== 'lord' && !f.signal) {
     Object.assign(f, step(f, dir(p, f), push))
-    confine(hall(b.seed, b.depth), f)
+    confine(arena(b), f)
   }
   emit(b, f, critical ? 'crit' : 'impact', f.size, '' + n)
   if (f.hp > 0) return
@@ -179,13 +223,16 @@ function ignite(b: Battle) {
     marks: f.marks,
   }))
   if (!hot.length || p.burst > 0) return
+  p.burst = b.ash.length && b.traits.includes('harvest') ? 0.55 : 1.65
   b.ash = []
   for (const f of b.foes) f.marks = 0
-  p.burst = 1.65
   const radius = b.traits.includes('inferno') ? 4 : 2.95
   const marks = hot.reduce((sum, f) => sum + f.marks, 0)
   if (b.traits.includes('leech')) p.hp = Math.min(b.stats.hp, p.hp + marks * 2)
-  for (const q of hot) emit(b, q, 'ember', radius)
+  for (const q of hot) {
+    emit(b, q, 'ember', radius)
+    if (b.traits.includes('pyre')) b.fields.push({ x: q.x, z: q.z, type: 'pyre', left: 3, radius: 2.6 })
+  }
   emit(b, p, 'rain', 2, marks > 2 ? marks + ' 連鎖' : undefined)
   for (const f of b.foes) {
     let weight = 0
@@ -200,9 +247,18 @@ function frost(b: Battle) {
   p.freeze = 4.5
   p.soul -= frostCost(b)
   emit(b, p, 'frost', 6.1)
+  if (b.traits.includes('mirror') && b.bolts.length) {
+    b.bolts = []
+    p.burst = 0
+    emit(b, p, 'parry', 2, '月の鏡')
+  }
   for (const f of b.foes)
     if (dist(f, p) < 6.1 + 0.35 * f.size) {
-      if (f.kind !== 'lord') f.signal = null
+      if (f.kind !== 'lord') {
+        f.signal = null
+        if (b.traits.includes('storm'))
+          Object.assign(f, step(f, dir(f, p), Math.max(0, dist(f, p) - 1.6)))
+      }
       f.frozen = f.kind === 'lord' ? 0.46 : 1.9
       damage(b, f, b.stats.damage * 0.76, 1)
     }
@@ -214,6 +270,11 @@ function hurt(b: Battle, n: number, by?: Foe) {
       by.marks = 3
       p.soul = Math.min(100, p.soul + 14)
       emit(b, p, 'parry', 1.7, '見切り')
+      if (b.traits.includes('reaper')) {
+        p.cooldown = 0
+        emit(b, by, 'slash', 2, '3')
+        damage(b, by, b.stats.damage * 2)
+      }
     }
     return
   }
@@ -263,6 +324,23 @@ function attack(b: Battle, f: Foe) {
         ? f
         : step(f, angle, Math.min(d, boss ? 4 : type === 'claw' ? 1.1 : 2))
   f.signal = { x: target.x, z: target.z, type, radius, angle, duration, left: duration }
+  if (boss) {
+    // Secondary impacts target the cast location, so a planned escape stays safe.
+    const echo = (where: Point, r: number, delay: number) => {
+      const span = duration + delay
+      b.omens.push({ x: where.x, z: where.z, radius: r, angle, type, left: span, duration: span })
+    }
+    if (b.depth === 2 && type === 'slam') {
+      echo(step(f, angle, 6.7), 2.3, 0.25)
+      echo(step(f, angle, 9.5), 1.9, 0.45)
+    }
+    if (b.depth === 5 && type === 'stars') {
+      for (const side of [-1, 1]) echo(step(target, angle + (side * Math.PI) / 2, 3.8), 2, 0.18)
+    }
+    if (b.depth === 8 && type === 'nova') {
+      for (let i = 0; i < 4; i++) echo(step(f, angle + (i * tau) / 4, 5.9), 2.35, 0.51)
+    }
+  }
   f.face = angle
 }
 function foeTurn(b: Battle, f: Foe, dt: number) {
@@ -276,11 +354,12 @@ function foeTurn(b: Battle, f: Foe, dt: number) {
   if (boss && f.hp <= f.max * 0.5 && !f.enraged) {
     f.enraged = true
     emit(b, f, 'seal', 4, '狂乱')
-    for (const sign of [-1, 1]) {
-      const q = step(f, sign * 1.57, 3.5)
-      confine(hall(b.seed, b.depth), q)
-      spawn(b, b.depth > 3 ? 'seer' : 'hollow', q)
-    }
+    if (itinerary(b) !== 'crypt')
+      for (const sign of [-1, 1]) {
+        const q = step(f, sign * 1.57, 3.5)
+        confine(arena(b), q)
+        spawn(b, b.depth > 3 ? 'seer' : 'hollow', q)
+      }
   }
   if (f.signal) {
     const a = f.signal
@@ -288,7 +367,8 @@ function foeTurn(b: Battle, f: Foe, dt: number) {
     if (a.left > 0) return
     const power = 1 + b.depth * 0.135 + (f.elite ? 0.25 : 0)
     if (a.type === 'volley' || (a.type === 'nova' && boss)) {
-      const num = a.type === 'nova' ? 12 : boss ? 7 : b.depth > 2 ? 3 : 1
+      const full = a.type === 'nova' ? 12 : boss ? 7 : b.depth > 2 ? 3 : 1
+      const num = boss && itinerary(b) === 'spire' ? Math.ceil(full / 2) : full
       for (let i = 0; i < num; i++) {
         const angle = a.angle + (i - (num - 1) / 2) * (a.type === 'nova' ? tau / num : 0.25)
         const speed = boss ? 7.4 : 6.6
@@ -334,25 +414,104 @@ function foeTurn(b: Battle, f: Foe, dt: number) {
       f.z = q.z
     }
   }
-  confine(hall(b.seed, b.depth), f)
+  confine(arena(b), f)
   attack(b, f)
 }
 
+function salvo(b: Battle, finisher: boolean) {
+  const p = b.player
+  const targets = b.foes
+    .filter((f) => f.hp > 0 && dist(f, p) <= 10)
+    .sort((a, c) => Math.cos(p.face - dir(p, c)) - Math.cos(p.face - dir(p, a)))
+  if (!targets.length) return
+  const count = finisher ? 5 : 3
+  const origin = { x: p.x, z: p.z }
+  emit(b, p, 'salvo', count)
+  for (let i = 0; i < count; i++) {
+    const f = targets[i % targets.length]
+    const spread = (i - (count - 1) / 2) * (finisher ? 2.65 : 3.45)
+    const bend = step(p, p.face + Math.PI / 2, spread)
+    const d = dist(p, f)
+    b.missiles.push({
+      ...origin,
+      origin,
+      bend: step(bend, dir(p, f), d * 0.35),
+      target: f.id,
+      time: 0,
+      duration: 0.15 + d / 29 + i * 0.039,
+      power: 0.34 * b.stats.damage,
+      trail: [origin],
+    })
+  }
+}
+function missiles(b: Battle, dt: number) {
+  b.missiles = b.missiles.filter((m) => {
+    const target =
+      b.foes.find((f) => f.id === m.target && f.hp > 0) ?? b.foes.find((f) => f.hp > 0 && dist(f, m) < 5)
+    if (!target) return false
+    m.target = target.id
+    m.time += dt
+    const t = Math.min(1, m.time / m.duration)
+    for (const k of ['x', 'z'] as const)
+      m[k] = (1 - t) ** 2 * m.origin[k] + 2 * t * (1 - t) * m.bend[k] + t * t * target[k]
+    m.trail.push({ x: m.x, z: m.z })
+    if (m.trail.length > 10) m.trail.shift()
+    if (t < 1) return true
+    const shards = target.frozen > 0 && b.traits.includes('shatter')
+    damage(b, target, m.power, b.traits.includes('echo') ? 2 : 1)
+    b.player.soul = Math.min(100, b.player.soul + 2)
+    emit(b, target, 'spark', shards ? 2.7 : 0.7)
+    if (shards)
+      for (const other of b.foes)
+        if (other !== target && dist(other, target) < 2.7) damage(b, other, m.power)
+    return false
+  })
+}
+function fields(b: Battle, dt: number) {
+  b.scorch -= dt
+  if (b.scorch <= 0) {
+    b.scorch = 0.4
+    for (const f of b.foes)
+      if (b.fields.some((q) => q.type === 'pyre' && dist(q, f) < q.radius))
+        damage(b, f, b.stats.damage * 0.42)
+  }
+  b.fields = b.fields.filter((q) => {
+    q.left -= dt
+    if (q.left > 0) return true
+    if (q.type === 'after') {
+      emit(b, q, 'slash', q.radius, '3')
+      for (const f of b.foes) if (dist(f, q) < q.radius) damage(b, f, b.stats.damage * 1.4, 2)
+    }
+    return false
+  })
+  b.shrines = b.shrines.filter((q) => {
+    if (dist(q, b.player) > 1.2) return true
+    b.player.hp = Math.min(b.stats.hp, b.player.hp + Math.ceil(b.stats.hp * 0.15))
+    b.player.freeze = 0
+    b.player.soul = Math.min(100, b.player.soul + 45)
+    emit(b, q, 'heal', 1.9, '星の泉')
+    return false
+  })
+}
 function strike(b: Battle) {
   const p = b.player
   const finisher = p.combo === 3
-  const reach = finisher ? (b.traits.includes('storm') ? 5.4 : 3.4) : 2.8
+  if (b.ranged) return salvo(b, finisher)
+  const reach = finisher ? 3.4 : 2.8
+  let hits = 0
   emit(b, p, 'slash', reach, '' + p.combo, p.face)
   for (const f of b.foes) {
-    if (dist(f, p) > reach + 0.36 * f.size) continue
+    if (f.hp <= 0 || dist(f, p) > reach + 0.36 * f.size) continue
     if (!finisher && Math.cos(p.face - dir(p, f)) < -0.12 && dist(p, f) > 1.18) continue
     damage(b, f, b.stats.damage * (finisher ? 1.72 : 1), b.traits.includes('echo') ? 2 : 1, 0.18)
     p.soul = Math.min(100, p.soul + 7)
+    hits++
   }
+  if (hits) emit(b, p, 'hitstop', finisher ? 0.086 : hits > 1 ? 0.051 : 0.036)
 }
 function pilot(b: Battle, input: Input, dt: number) {
   const p = b.player,
-    c = hall(b.seed, b.depth)
+    c = arena(b)
   for (const key of [
     'cooldown',
     'invincible',
@@ -387,6 +546,7 @@ function pilot(b: Battle, input: Input, dt: number) {
     p.pending = false
     p.swing = 0
     emit(b, p, 'roll', 1)
+    if (b.traits.includes('after')) b.fields.push({ ...p.origin, type: 'after', left: 0.5, radius: 3.2 })
     if (b.traits.includes('thorns')) {
       for (const f of b.foes)
         if (dist(f, p) < 4.8 && Math.cos(dir(p, f) - a) > 0.65) damage(b, f, b.stats.damage, 1)
@@ -400,11 +560,11 @@ function pilot(b: Battle, input: Input, dt: number) {
   if (input.frost) frost(b)
   if (input.attack && enemy) {
     const d = dist(p, enemy)
-    if (!direct && d > 2.1 + 0.35 * enemy.size) {
+    if (!direct && d > (b.ranged ? 7.8 : 2.1 + 0.35 * enemy.size)) {
       dx = enemy.x - p.x
       dz = enemy.z - p.z
     }
-    if (p.strike === 0 && (direct || d <= 2.55 + 0.35 * enemy.size)) {
+    if (p.strike === 0 && (direct || d <= (b.ranged ? 9 : 2.55 + 0.35 * enemy.size))) {
       p.face = dir(p, enemy)
       p.combo = p.swing > -0.44 ? (p.combo % 3) + 1 : 1
       p.swingTime = (p.combo === 3 ? 0.48 : 0.34) / b.stats.speed
@@ -440,9 +600,11 @@ export function tick(b: Battle, input: Input, dt: number) {
     if (b.player.z < gate(b.depth).z - 3.6) nextHall(b)
     return
   }
+  fields(b, dt)
+  missiles(b, dt)
+  for (const f of b.foes) if (f.hp > 0) foeTurn(b, f, dt)
   b.foes = b.foes.filter((f) => f.hp > 0)
-  for (const f of b.foes) foeTurn(b, f, dt)
-  if (b.depth >= 3 && b.foes.length) {
+  if (b.depth >= 3 && b.foes.length && !(b.depth % 3 === 2 && itinerary(b) === 'spire')) {
     b.omenTime -= dt
     if (b.omenTime <= 0) {
       const duration = b.depth >= 6 ? 0.92 : 1.14
@@ -462,7 +624,7 @@ export function tick(b: Battle, input: Input, dt: number) {
   b.omens = b.omens.filter((o) => {
     o.left -= dt
     if (o.left > 0) return true
-    emit(b, o, b.depth >= 6 ? 'ash' : 'frost', o.radius)
+    emit(b, o, b.depth < 3 || b.depth >= 6 ? 'ash' : 'frost', o.radius)
     if (dist(b.player, o) < o.radius + 0.18) hurt(b, b.depth >= 6 ? 58 : 36)
     return false
   })
@@ -497,7 +659,10 @@ export function tick(b: Battle, input: Input, dt: number) {
       b.bolts = []
       b.ash = []
       b.omens = []
-      b.offers = options(b)
+      b.fields = []
+      b.shrines = []
+      b.missiles = []
+      b.offers = options(b.traits)
       b.phase = b.depth === 8 ? 'victory' : b.offers.length ? 'choice' : 'clear'
     }
   }

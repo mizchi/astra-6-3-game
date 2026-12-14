@@ -38,7 +38,39 @@ export type Item = {
   drain: number
 }
 export type Trait =
-  'inferno' | 'leech' | 'ice' | 'echo' | 'haste' | 'vigor' | 'storm' | 'thorns' | 'reaper'
+  | 'echo'
+  | 'inferno'
+  | 'pyre'
+  | 'leech'
+  | 'harvest'
+  | 'ice'
+  | 'lance'
+  | 'shatter'
+  | 'storm'
+  | 'mirror'
+  | 'haste'
+  | 'thorns'
+  | 'after'
+  | 'vigor'
+  | 'reaper'
+export type Tree = {
+  name: string
+  color: 'fire' | 'blue' | 'violet'
+  root: Trait
+  paths: [[Trait, Trait], [Trait, Trait]]
+}
+export type Route = 'crypt' | 'spire'
+export type Missile = Point & {
+  target: number
+  bend: Point
+  origin: Point
+  trail: Point[]
+  time: number
+  duration: number
+  power: number
+}
+export type Field = Point & { type: 'pyre' | 'after'; left: number; radius: number }
+
 export type Build = {
   gear: Record<Slot, Item>
   bag: Item[]
@@ -75,6 +107,8 @@ export type Hero = Point & {
   pending: boolean
 }
 export type Save = Build & {
+  ranged: boolean
+  routes: Route[]
   seed: number
   depth: number
   kills: number
@@ -84,6 +118,9 @@ export type Save = Build & {
 }
 export type Pulse =
   | 'slash'
+  | 'salvo'
+  | 'spark'
+  | 'hitstop'
   | 'ember'
   | 'frost'
   | 'impact'
@@ -115,8 +152,12 @@ export type Battle = Save & {
   drops: Loot[]
   events: Effect[]
   omens: Warning[]
+  missiles: Missile[]
+  fields: Field[]
+  shrines: Point[]
+  scorch: number
   omenTime: number
-  phase: 'ready' | 'fight' | 'clear' | 'choice' | 'fallen' | 'victory'
+  phase: 'ready' | 'fight' | 'clear' | 'choice' | 'route' | 'fallen' | 'victory'
   offers: Trait[]
   rng: () => number
   next: number

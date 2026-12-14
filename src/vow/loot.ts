@@ -1,22 +1,9 @@
-import type { Battle, Item, Save, Slot, Stats, Trait } from './types.ts'
+import { branch } from './dungeon.ts'
+import type { Battle, Item, Save, Slot, Stats } from './types.ts'
 export const slots: Slot[] = ['blade', 'mail', 'seal']
 export const slotName = { blade: '聖剣', mail: '鎧', seal: '指輪' }
 export const rarity = ['鉄', '魔法', '希少', '伝説']
 export const inks = ['#c8c3b6', '#92c8ff', '#ffcf68', '#ff8542']
-export const traits: Record<
-  Trait,
-  [string, string, 'burst' | 'strike' | 'dash' | 'heal' | 'armor' | 'frost']
-> = {
-  inferno: ['焚書の火', '灰葬の爆発が広がり、威力が45%増す。', 'burst'],
-  leech: ['渇いた聖杯', '刻んだ印を灰葬で燃やすたびに、印一つにつき生命を2回復。', 'heal'],
-  ice: ['冬の鐘楼', '霜環の消費が20減少。凍結中の敵に与えるダメージが50%増す。', 'frost'],
-  echo: ['双子の烙印', '斬撃が一度に二つの印を刻む。', 'strike'],
-  haste: ['黒翼', '斬撃が25%速くなり、回避の再使用が早まる。', 'dash'],
-  vigor: ['不落の城壁', '最大生命が45増え、受けるダメージが10%減る。', 'armor'],
-  storm: ['雷火の舞', '三撃目の回転斬りが、離れた敵にも届く。', 'strike'],
-  thorns: ['棘の冠', '回避の軌跡で敵を傷つけ、印を刻む。', 'dash'],
-  reaper: ['最後の祈り', '生命が3割以下の敵に与えるダメージが倍になる。', 'burst'],
-}
 const starter = (slot: Slot, name: string): Item => ({
   slot,
   name,
@@ -35,6 +22,8 @@ export function fresh(seed: number): Save {
     seconds: 0,
     loop: 0,
     traits: [],
+    routes: [],
+    ranged: false,
     bag: [],
     gear: {
       blade: starter('blade', '巡礼者の剣'),
@@ -70,7 +59,8 @@ export function rollItem(b: Battle, boss: boolean, elite: boolean): Item {
   const rand = b.rng,
     r = rand(),
     rank = boss || r < 0.045 ? 3 : elite || r < 0.35 ? 2 : 1
-  const slot = slots[Math.floor(rand() * 3)]
+  const path = elite && branch(b)
+  const slot = path ? (path === 'spire' ? 'seal' : 'blade') : slots[Math.floor(rand() * 3)]
   const tier = b.depth + 1 + b.loop * 9
   const item: Item = {
     slot,
@@ -122,11 +112,4 @@ export function collect(b: Battle, item: Item) {
     text: (auto ? '装備  ' : '入手  ') + item.name,
     color: inks[item.rank],
   })
-}
-export function options(b: Battle) {
-  const rest = (Object.keys(traits) as Trait[]).filter((t) => !b.traits.includes(t))
-  const choices: Trait[] = []
-  while (choices.length < 3 && rest.length)
-    choices.push(rest.splice(Math.floor(b.rng() * rest.length), 1)[0])
-  return choices
 }

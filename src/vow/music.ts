@@ -57,6 +57,18 @@ export class Music {
   }
   sound(e: Effect) {
     switch (e.type) {
+      case 'hitstop':
+        this.note(161, 28, 0.31, (e.size ?? 0) * 6.3)
+        this.note(3700, 300, 0.13, 0.38, true)
+        break
+      case 'salvo':
+        for (let i = 0; i < (e.size ?? 3); i++)
+          this.note(500 + 135 * i, 1550 + i * 95, 0.19, 0.087, false, i * 0.039)
+        this.note(550, 5400, 0.26, 0.32, true)
+        break
+      case 'spark':
+        this.note(2100, 780, 0.15, 0.048)
+        break
       case 'slash':
         this.note(5200, 130, 0.31, 0.45, true)
         this.note(170, 36, 0.3, 0.34)
