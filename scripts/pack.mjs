@@ -19,7 +19,7 @@ function pack(folder, output) {
     .replace(/<link rel="stylesheet"[^>]* href="([^"]+)"[^>]*>/, (_, path) => {
       const css = read(folder + path)
         .replaceAll('url(../cover.png)', () => 'url(' + dataURL('cover.png') + ')')
-        .replace(/url\(\.\/([^)]+)\)/g, (_, asset) => 'url(' + dataURL('assets/' + asset) + ')')
+        .replace(/url\(\.\/([^)]+)\)/g, (_, asset) => 'url(' + dataURL(folder + 'assets/' + asset) + ')')
       return '<style>' + css + '</style>'
     })
     .replace(
@@ -36,3 +36,4 @@ function pack(folder, output) {
 }
 pack('', 'PowderRush.html')
 pack('isles/', 'WovenTides.html')
+pack('vow/', 'VowOfCinders.html')

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <title>灰燼の誓約 ─ Vow of Cinders</title>
+    <meta name="theme-color" content="#0b0809" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle fill='%23110d11' stroke='%23d79132' stroke-width='3' cx='24' cy='24' r='21'/%3E%3Cpath d='M24 2L28 17L41 21L27 24L24 47L21 24L7 21L20 17Z' fill='%23ffdb94'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../src/vow/style.css" />
+  </head>
+  <body>
+    <svg width="0" height="0" class="defs" aria-hidden="true">
+      <defs>
+        <symbol id="strike" viewBox="0 0 48 48">
+          <path d="m14 31 21-26 9-2-3 10-24 21Z M6 26l16 16M13 34l-8 9M30 13l-12 17" />
+          <path d="M3 36Q0 11 28 5M14 45q22 0 29-22" opacity=".66" />
+        </symbol>
+        <symbol id="burst" viewBox="0 0 48 48">
+          <path
+            d="M25 2c8 15-2 16 6 22l7-11c0 10 9 15 2 25a19 19 0 0 1-32-5Q4 26 13 15q1 8 4 10Q26 14 25 2Z"
+          />
+          <path d="m23 22-6 12 6 9 7-9Z" />
+        </symbol>
+        <symbol id="frost" viewBox="0 0 48 48">
+          <path
+            d="M24 2v44M5 13l38 22M5 35l38-22M17 6l7 7 7-7M17 42l7-7 7 7M5 21l10-2-1-9M34 38l-1-9 10-2M5 27l10 2-1 9M34 10l-1 9 10 2M24 15l8 5v8l-8 5-8-5v-8Z"
+          />
+        </symbol>
+        <symbol id="dash" viewBox="0 0 48 48">
+          <path d="M4 11h16l-6-7 29 19-31 21 6-9H3l21-12Z M4 18l9 5-9 5M26 14l11 9-12 9" />
+        </symbol>
+        <symbol id="heal" viewBox="0 0 48 48">
+          <path
+            d="M16 5h16v6H16z M19 11v6q-20 17 0 26h10q20-9 0-26v-6 M11 25q6-4 13 0t13 0M20 33h8M24 29v8"
+          />
+        </symbol>
+        <symbol id="armor" viewBox="0 0 48 48">
+          <path
+            d="M24 3 45 11l-7 13-6-3 4 19-12 5-12-5 4-19-6 3L3 11ZM16 7l8 11 8-11M24 18v24M13 30l11 5 11-5"
+          />
+        </symbol>
+        <symbol id="pause" viewBox="0 0 48 48"><path d="M14 10v28M34 10v28" stroke-width="6" /></symbol>
+        <symbol id="crest" viewBox="0 0 100 100">
+          <circle cx="50" cy="46" r="29" />
+          <circle cx="50" cy="46" r="34" stroke-dasharray="1 4.33" />
+          <path
+            d="M50 1 57 38 93 46 55 51 50 99 45 51 7 46 43 38Z M25 9l12 19M75 9 63 28M13 27l14 8M87 27l-14 8M50 3v93"
+          />
+        </symbol>
+      </defs>
+    </svg>
+    <canvas id="world" aria-label="灰燼の誓約の戦場"></canvas><canvas id="fx"></canvas>
+    <main id="home">
+      <div id="intro">
+        <div class="ornament">
+          <svg><use href="#crest" /></svg>
+        </div>
+        <h1 aria-label="Vow of Cinders"><b>VOW</b><small>OF</small><b>CINDERS</b></h1>
+        <div id="jtitle">灰燼の誓約</div>
+        <button id="start" class="primary">巡礼を始める</button>
+        <div class="row">
+          <button id="fresh" hidden>新たな巡礼</button><button id="guide">遊び方</button
+          ><button id="sound">音響　入</button>
+        </div>
+        <p id="record"></p>
+      </div>
+    </main>
+    <section id="hud" hidden>
+      <div id="objectives">
+        <div id="chapter"></div>
+        <strong id="area"></strong>
+        <div id="objective"></div>
+      </div>
+      <div id="actions">
+        <button id="pack" aria-label="装備と加護" title="装備と加護 (I)">
+          <svg><use href="#armor" /></svg>
+        </button>
+        <button id="pauseBtn" aria-label="一時停止" title="一時停止 (Esc)">
+          <svg><use href="#pause" /></svg>
+        </button>
+      </div>
+      <canvas id="radar" width="288" height="288" aria-label="周囲の敵"></canvas>
+      <div id="boss" hidden>
+        <strong></strong>
+        <div><i></i></div>
+      </div>
+      <div id="banner" role="status"><small></small><b></b></div>
+      <div id="hint"></div>
+      <div id="stick" hidden><div></div></div>
+      <div id="belt">
+        <div class="orb hp">
+          <div></div>
+          <span>生命</span><b></b>
+        </div>
+        <div id="skills">
+          <button id="drink" class="red" aria-label="聖杯">
+            <svg><use href="#heal" /></svg><span>聖杯</span><kbd>Q</kbd><em></em><i></i>
+          </button>
+          <button id="attack" class="amber" aria-label="連斬">
+            <svg><use href="#strike" /></svg><span>連斬</span><kbd>J</kbd>
+          </button>
+          <button id="ignite" class="fire" aria-label="灰葬">
+            <svg><use href="#burst" /></svg><span>灰葬</span><kbd>K</kbd><em></em><i></i>
+          </button>
+          <button id="frostBtn" class="blue" aria-label="霜環">
+            <svg><use href="#frost" /></svg><span>霜環</span><kbd>E</kbd><em></em>
+          </button>
+          <button id="evade" class="violet" aria-label="回避">
+            <svg><use href="#dash" /></svg><span>回避</span><kbd>␣</kbd><em></em>
+          </button>
+        </div>
+        <div class="orb soul">
+          <div></div>
+          <span>霊力</span><b></b>
+        </div>
+        <div id="xp"><i></i></div>
+      </div>
+    </section>
+    <dialog>
+      <div id="panel">
+        <div id="eyebrow"></div>
+        <h2></h2>
+        <div id="content"></div>
+        <div id="buttons"></div>
+      </div>
+    </dialog>
+    <script type="module" src="../src/vow/main.ts"></script>
+  </body>
+</html>
