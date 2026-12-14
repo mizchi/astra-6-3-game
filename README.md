@@ -1,0 +1,51 @@
+# POWDER RUSH
+
+**[ブラウザで遊ぶ](https://mizchi.github.io/astra-6-3-game/)** · [単体 HTML 版](https://mizchi.github.io/astra-6-3-game/PowderRush.html)
+
+オレンジの旗を抜け、雪山を滑り降りる3Dスノーボードゲーム。ジャンプ台にまっすぐ入って ↑ を押し続けると、金のリングを抜けながらダブルフリップを狙えます。
+
+WebGL 2 対応ブラウザで `dist/PowderRush.html` を開くと、オフラインで遊べます。初回ビルドは `just install` と `just build` を実行します。Node.js 24 以上、pnpm、just を使います。
+
+| コース | 距離 | ゴールド |
+| --- | ---: | ---: |
+| BLUE PEAK | 1,400 m | 32,000 点 |
+| EMBER RIDGE | 1,800 m | 44,000 点 |
+| NIGHTFALL | 2,200 m | 56,000 点 |
+
+## 操作
+
+タイトル画面の左右キーか左下の矢印でコースを選び、Enter でスタート。ライダーは自動で前に進みます。
+
+| キー | アクション |
+| --- | --- |
+| ← → / A D | ターン、空中ではスピン |
+| Space | ジャンプ |
+| ↑ / W | 空中でバックフリップ |
+| Shift | 押している間ブースト |
+| Esc / P | 一時停止・再開 |
+| R | リトライ |
+| M | 音のオン・オフ |
+
+スマホでは画面左の矢印でターン、右の JUMP でジャンプ。空中で JUMP を押し続けるとバックフリップ、稲妻ボタンでブーストします。
+
+稲妻を拾うとブーストが回復します。ゲート通過、障害物のすれすれを通る「CLOSE CALL」、空中リング通過、トリックの着地で得点倍率が上がります。最大5倍。衝突するか、6.5秒間これらの技をつなげないと倍率が戻ります。ゴール時はタイムボーナスも加算します。
+
+各コースの自己ベストとそのときの操作をブラウザ内に保存します。次の滑走で青いゴーストが同じ走りを再現し、上部の「PB」がその位置を示します。保存先はブラウザや開き方によって異なります。
+
+## 開発
+
+- `just dev` で開発サーバーを起動します。
+- `just test` でコース攻略、ジャンプ、衝突、ゴーストの再現性を検証します。
+- `just build` で型検査後に通常版と単体 HTML 版を出力します。
+- `pnpm exec playwright install chromium --only-shell` の後に `just check` を実行すると、ビルドとブラウザテストを含むすべての検証が走ります。
+
+ゲームの状態と判定は `src/game.ts` にあり、毎秒120ステップで計算します。`src/replay.ts` は入力が変化したステップだけを記録します。描画は Three.js、音楽と効果音は Web Audio で生成します。フォントと Three.js のライセンスをビルド時に同梱します。
+
+タイトルの一枚絵は内蔵の ImageGen で生成しました。保存先は [public/cover.png](public/cover.png)。滑走中のライダー、山、木、コースはコードで生成しています。
+
+<details>
+<summary>表紙の生成プロンプト</summary>
+
+Create spectacular original snowboard arcade video game key art, a full-bleed wide 16:9 panoramic illustration with NO TYPOGRAPHY. Professionally art directed, kinetic Japanese anime / cel-shaded sports videogame box illustration with angular graphic cut-shadows, crisp inked edges, rich painterly detail, dynamic diagonal action lines and splatters of powdered snow, saturated azure to deep cobalt gradient sky. Strong shapes, incredible sense of speed and stylish cool. Camera near the snow. IMPORTANT ASYMMETRIC COMPOSITION: reserve the entire LEFT 46 percent as calm open deep blue sky above distant lower snowy alpine ridges along the bottom. Absolutely no characters or objects in this left half, will have title added later. On the RIGHT half only, a single large stylish athletic adult snowboarder carving at high speed toward the viewer through an explosive arc of white powder, in a dynamic extreme low crouch, head near x=72% y=25%, one gloved hand skimming snow, the other arm extended for balance, and a single dramatically foreshortened snowboard sweeping diagonally across the LOWER RIGHT quadrant, nose projecting towards camera. Both boots bound sideways on the same snowboard. The rider dominates the right half. Rider wears a billowing vivid vermilion orange technical jacket with hood, dark ink navy snow pants and gloves, matte dark navy helmet, big reflective mirrored gold-orange goggles with bright glints and dark face covering, a slender ice blue turquoise scarf streaming out behind. No skin showing. Dark navy snowboard with bright orange base stripes and bold white zigzag graphic, no lettering. Blazing clear sunlight from above right, gorgeous rim lighting. Crisp jagged snow covered mountains and dark fir forests with icy periwinkle and cobalt shadows in mid distance, stylized white cloud streaks and airborne powder particles on right, streaking snow in foreground, motion. Sky stays vivid blue across top and on left behind future white title. No text, letters, logos, symbols, borders, typography, UI, watermark. Landscape, 16:9.
+
+</details>

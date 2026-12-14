@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#003ba7" />
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <title>POWDER RUSH — パウダーラッシュ</title>
+    <link rel="preload" href="/cover.png" as="image" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <svg aria-hidden="true" width="0" height="0" style="position: absolute">
+      <defs>
+        <symbol id="mountain" viewBox="0 0 60 30">
+          <path
+            fill="currentColor"
+            stroke="none"
+            d="M0 28 24 1l8 9 6-6 22 24H44L32 14l-4 4 7 10H22l-4-6-5 6Zm17-11 6-3 5 2-5-8Z"
+          />
+        </symbol>
+        <symbol id="audio-on" viewBox="0 0 24 24">
+          <path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor" />
+          <path d="M16 8q4 4 0 8m3-11q6 7 0 14" />
+        </symbol>
+        <symbol id="audio-off" viewBox="0 0 24 24">
+          <path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor" />
+          <path d="m16 10 5 5m0-5-5 5" />
+        </symbol>
+        <symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5" /></symbol>
+        <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></symbol>
+        <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M5 3v18l15-9Z" /></symbol>
+        <symbol id="pause" viewBox="0 0 24 24">
+          <path fill="currentColor" d="M6 4h3v16H6Zm9 0h3v16h-3Z" />
+        </symbol>
+        <symbol id="pad" viewBox="0 0 28 24">
+          <path d="M9 5h10q5 0 6 6l1 6q-1 6-7-1H9q-6 7-7 1l1-6q1-6 6-6Z" />
+          <path d="M9 8.5v5M6.5 11h5m6 1h.2m3-2.5h.2" />
+        </symbol>
+        <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" stroke-width="3" /></symbol>
+        <symbol id="flag" viewBox="0 0 24 24">
+          <path d="M5 21V4c5-4 10 4 16 0v10c-6 4-11-4-16 0" />
+        </symbol>
+        <symbol id="bolt" viewBox="0 0 24 24">
+          <path d="M14 2 4 14h7l-1 8 10-12h-7Z" fill="currentColor" />
+        </symbol>
+        <symbol id="cup" viewBox="0 0 24 24">
+          <path d="M6 4h12v4q0 7-6 7T6 8ZM6 6H2q0 6 5 6m11-6h4q0 6-5 6m-5 3v5m-4 0h8" />
+        </symbol>
+      </defs>
+    </svg>
+    <main>
+      <canvas id="world" aria-label="スノーボードの滑走コース"></canvas>
+      <section id="home">
+        <div class="flakes"></div>
+        <div class="menu">
+          <div class="lockup">
+            <div class="summit">
+              <i></i><svg><use href="#mountain" /></svg><i></i>
+            </div>
+            <h1 aria-label="Powder Rush">
+              <span data-word="POWDER">POWDER</span><span data-word="RUSH">RUSH</span>
+            </h1>
+            <div class="tag">FREESTYLE SNOWBOARDING</div>
+          </div>
+          <div class="choices">
+            <button id="start" class="action">
+              <svg><use href="#play" /></svg>スタート
+            </button>
+            <button id="guide" class="secondary">
+              <svg><use href="#pad" /></svg>操作方法
+            </button>
+          </div>
+        </div>
+        <div class="course">
+          <button id="prev" aria-label="前のコース">
+            <svg class="left"><use href="#arrow" /></svg>
+          </button>
+          <div><small id="courseNumber">COURSE 01</small><strong id="courseName">BLUE PEAK</strong></div>
+          <button id="next" aria-label="次のコース">
+            <svg><use href="#arrow" /></svg>
+          </button>
+        </div>
+        <div id="best">
+          <svg><use href="#cup" /></svg><span>BEST SCORE</span><b id="record">0</b>
+        </div>
+      </section>
+      <section id="hud" hidden>
+        <div class="score">
+          <span>SCORE</span><b id="points">0</b>
+          <div id="multi" hidden>×<strong id="combo">2</strong><i></i></div>
+        </div>
+        <div id="progress">
+          <div><span id="location"></span><span id="distance"></span></div>
+          <div class="track">
+            <b id="ghost" hidden>PB</b><i></i><svg><use href="#flag" /></svg>
+          </div>
+        </div>
+        <div class="speed">
+          <b id="speed">0</b> KM/H
+          <div class="fuel">
+            <svg><use href="#bolt" /></svg>
+            <div><i></i></div>
+          </div>
+        </div>
+        <div id="keys">
+          <span><kbd>←</kbd><kbd>→</kbd> ターン / 空中スピン</span><span><kbd>SPACE</kbd> ジャンプ</span
+          ><span><kbd>↑</kbd> 空中フリップ</span><span><kbd>SHIFT</kbd> ブースト</span>
+        </div>
+        <div id="touch">
+          <div>
+            <button data-key="ArrowLeft" aria-label="左">
+              <svg class="left"><use href="#arrow" /></svg></button
+            ><button data-key="ArrowRight" aria-label="右">
+              <svg><use href="#arrow" /></svg>
+            </button>
+          </div>
+          <div>
+            <button data-key="ShiftLeft" aria-label="ブースト">
+              <svg><use href="#bolt" /></svg></button
+            ><button data-key="Space" aria-label="ジャンプとフリップ" id="hop">JUMP</button>
+          </div>
+        </div>
+        <div id="toast"><span></span><b></b></div>
+        <div id="tip"></div>
+        <div id="impact"></div>
+        <div id="rush"></div>
+      </section>
+      <nav>
+        <button id="sound" aria-label="サウンド" aria-pressed="true">
+          <svg><use href="#audio-on" /></svg>
+        </button>
+        <button id="fullscreen" aria-label="全画面表示">
+          <svg><use href="#full" /></svg>
+        </button>
+        <button id="stop" aria-label="一時停止" hidden>
+          <svg><use href="#pause" /></svg>
+        </button>
+      </nav>
+    </main>
+    <dialog id="panel">
+      <section id="how" hidden>
+        <button id="closeHelp" aria-label="閉じる">
+          <svg><use href="#close" /></svg>
+        </button>
+        <h2>HOW TO PLAY</h2>
+        <p>オレンジの旗の間を抜け、ジャンプ台から金のリングを狙おう！</p>
+        <dl>
+          <dt><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd></dt>
+          <dd>ターン・空中でスピン</dd>
+          <dt><kbd>SPACE</kbd></dt>
+          <dd>ジャンプ</dd>
+          <dt><kbd>↑</kbd> / <kbd>W</kbd></dt>
+          <dd>空中でバックフリップ</dd>
+          <dt><kbd>SHIFT</kbd></dt>
+          <dd>ブースト</dd>
+          <dt><kbd>ESC</kbd> / <kbd>R</kbd></dt>
+          <dd>一時停止 / リトライ</dd>
+        </dl>
+        <p class="mobileInfo">
+          画面左の矢印でターン。空中ではスピン。JUMP 長押しでバックフリップ、稲妻でブースト。
+        </p>
+        <p>
+          稲妻を集めてブーストを補充。ゲート通過、障害物のすり抜け、空中技の着地をつなぐと得点が最大5倍。早くゴールするとタイムボーナス！
+        </p>
+        <p>2回目からは、青いゴーストと「PB」が自己ベストの走りを再現します。</p>
+        <button id="gotIt" class="action">OK</button>
+      </section>
+      <section id="intermission" hidden>
+        <h2>PAUSE</h2>
+        <button id="resume" class="action">続ける</button>
+        <button id="pauseGuide" class="secondary">操作方法</button>
+      </section>
+      <section id="results" hidden>
+        <h2 id="rank"></h2>
+        <small id="resultName"></small>
+        <strong id="finalScore"></strong>
+        <span id="newBest">NEW RECORD</span>
+        <dl id="stats"></dl>
+      </section>
+      <section id="back" hidden>
+        <button id="retry" class="secondary">リトライ</button>
+        <button id="title" class="textButton">タイトルに戻る</button>
+      </section>
+      <p id="error" hidden>
+        3D描画を開始できませんでした。WebGL 2 が利用できるブラウザで開いてください。
+      </p>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
